@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./index";
 import {
@@ -11,7 +11,7 @@ import {
   timeline,
   world,
 } from "./schema";
-import { createTestDb } from "./test-db";
+import { createTestDb, resetTables } from "./test-db";
 import { isWorldAlive, softDeleteWorld } from "./worlds";
 
 /**
@@ -23,14 +23,18 @@ describe("softDeleteWorld", () => {
   let db: Db;
   let close: () => Promise<void>;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const testDb = await createTestDb();
     db = testDb.db;
     close = testDb.close;
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await close();
+  });
+
+  beforeEach(async () => {
+    await resetTables(db);
   });
 
   /** 세계관 하나와 그 하위 데이터 전체를 만든다. */

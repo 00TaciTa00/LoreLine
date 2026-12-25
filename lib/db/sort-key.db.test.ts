@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./index";
 import { event } from "./schema";
@@ -8,7 +8,7 @@ import {
   rebalanceTimeline,
   resolveSortKeyForInsert,
 } from "./sort-key";
-import { createTestDb, seedEvent, seedTimeline } from "./test-db";
+import { createTestDb, resetTables, seedEvent, seedTimeline } from "./test-db";
 
 /**
  * DB를 실제로 타는 정렬 로직 검증. 순수 함수 테스트(sort-key.test.ts)와 달리
@@ -22,15 +22,19 @@ describe("rebalanceTimeline / resolveSortKeyForInsert (실제 DB)", () => {
   let close: () => Promise<void>;
   let timelineId: number;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const testDb = await createTestDb();
     db = testDb.db;
     close = testDb.close;
-    timelineId = await seedTimeline(db);
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await close();
+  });
+
+  beforeEach(async () => {
+    await resetTables(db);
+    timelineId = await seedTimeline(db);
   });
 
   /** 타임라인의 사건을 sort_key 순으로 (제목, 키) 배열로 돌려준다. */

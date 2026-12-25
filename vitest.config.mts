@@ -43,6 +43,9 @@ export default defineConfig({
           include: ["**/*.db.test.ts"],
           exclude: ["node_modules/**", ".next/**", ".open-next/**"],
           fileParallelism: false,
+          // PGlite를 띄우고 마이그레이션을 돌리는 beforeAll이 느린 순간에는
+          // 기본값 10초를 넘긴다.
+          hookTimeout: 60_000,
         },
       },
     ],
