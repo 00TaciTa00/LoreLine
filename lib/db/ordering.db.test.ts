@@ -1,12 +1,12 @@
 import { asc, eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./index";
 import { placeOrder } from "./orderable-tables";
 import { rebalance, resolveSortKey } from "./ordering";
 import { place, world } from "./schema";
 import { INITIAL_GAP } from "./sort-key";
-import { createTestDb } from "./test-db";
+import { createTestDb, resetTables } from "./test-db";
 
 /**
  * 공간·인물 목록의 순서 로직 검증. 사건과 달리 세계관 단위로 정렬되므로
@@ -17,20 +17,24 @@ describe("ordering (공간 기준, 실제 DB)", () => {
   let close: () => Promise<void>;
   let worldId: number;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     const testDb = await createTestDb();
     db = testDb.db;
     close = testDb.close;
+  });
+
+  afterAll(async () => {
+    await close();
+  });
+
+  beforeEach(async () => {
+    await resetTables(db);
 
     const [w] = await db
       .insert(world)
       .values({ name: "테스트 세계관" })
       .returning({ id: world.id });
     worldId = w.id;
-  });
-
-  afterEach(async () => {
-    await close();
   });
 
   async function addPlace(name: string, sortKey: bigint): Promise<number> {
