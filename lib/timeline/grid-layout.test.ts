@@ -141,6 +141,73 @@ describe("layoutRow", () => {
     expect(placements).toHaveLength(0);
     expect(trackCount).toBe(1);
   });
+
+  describe("펼친 행(stacked)", () => {
+    it("겹치지 않아도 사건마다 단을 따로 준다", () => {
+      const rows = rowsOf([
+        ev(1, "베르크의 일", "같은 시각", [베르크]),
+        ev(2, "린다의 일", "같은 시각", [린다]),
+      ]);
+      const { placements, trackCount } = layoutRow(rows[0], laneIds, {
+        stacked: true,
+      });
+
+      expect(trackCount).toBe(2);
+      expect(placements.map((p) => p.track)).toEqual([0, 1]);
+    });
+
+    it("단 번호가 작중 순서를 따른다", () => {
+      // 평소 배치라면 셋째가 첫 단의 빈자리로 올라가 순서가 화면에 남지 않는다.
+      const rows = rowsOf([
+        ev(1, "가로지르는 사건", "같은 시각", [베르크, 린다]),
+        ev(2, "어부의 사건", "같은 시각", [어부]),
+        ev(3, "베르크의 다음 일", "같은 시각", [베르크]),
+      ]);
+      const { placements, trackCount } = layoutRow(rows[0], laneIds, {
+        stacked: true,
+      });
+
+      expect(trackCount).toBe(3);
+      expect(placements.map((p) => [p.event.id, p.track])).toEqual([
+        [1, 0],
+        [2, 1],
+        [3, 2],
+      ]);
+    });
+
+    it("가로 구간은 평소와 같다", () => {
+      const rows = rowsOf([
+        ev(1, "가로지르는 사건", "같은 시각", [베르크, 린다]),
+        ev(2, "어부의 사건", "같은 시각", [어부]),
+      ]);
+      const compact = layoutRow(rows[0], laneIds);
+      const stacked = layoutRow(rows[0], laneIds, { stacked: true });
+
+      const span = (p: (typeof compact.placements)[number]) => ({
+        id: p.event.id,
+        startLane: p.startLane,
+        endLane: p.endLane,
+        laneIndexes: p.laneIndexes,
+      });
+      expect(stacked.placements.map(span)).toEqual(
+        compact.placements.map(span),
+      );
+    });
+
+    it("놓일 자리가 없는 사건은 단을 차지하지 않는다", () => {
+      const rows = rowsOf([
+        ev(1, "베르크의 일", "같은 시각", [베르크]),
+        ev(2, "린다의 일", "같은 시각", [린다]),
+      ]);
+      // 린다 열만 넘기면 베르크의 일은 놓이지 않는다.
+      const { placements, trackCount } = layoutRow(rows[0], ["character-3"], {
+        stacked: true,
+      });
+
+      expect(trackCount).toBe(1);
+      expect(placements.map((p) => [p.event.id, p.track])).toEqual([[2, 0]]);
+    });
+  });
 });
 
 describe("laneLifespans", () => {

@@ -42,6 +42,19 @@ export type DragReorder = {
   /** 목록 바깥으로 나가면 삽입선을 지운다 */
   containerProps:
     { onDragLeave: (e: React.DragEvent) => void } | Record<string, never>;
+  /**
+   * 항목이 아닌 자리(항목 옆에 고정된 칸 등)에 붙인다. 끄는 동안 그 위에서
+   * 놓아도 마지막으로 가리킨 틈에 들어간다. 삽입선은 보이는데 놓으면 아무
+   * 일도 없는 자리가 생기지 않게 하려는 것이다.
+   *
+   * 이 목록에서 시작하지 않은 끌기는 건드리지 않고 흘려보낸다.
+   */
+  gapProps:
+    | {
+        onDragOver: (e: React.DragEvent) => void;
+        onDrop: (e: React.DragEvent) => void;
+      }
+    | Record<string, never>;
   /** 버튼으로 그 방향에 한 칸 옮길 자리가 있는지. 끌 수 없을 때는 늘 false. */
   canMove: (id: number, step: ReorderStep) => boolean;
   /** 버튼으로 한 칸 옮긴다. 갈 곳이 없거나 저장 중이면 아무 일도 하지 않는다. */
@@ -120,6 +133,7 @@ export function useDragReorder(
       showLineAt: () => false,
       itemProps: () => ({}),
       containerProps: {},
+      gapProps: {},
       canMove: () => false,
       move: () => {},
       isBusy,
@@ -182,6 +196,20 @@ export function useDragReorder(
         handleDrop();
       },
     }),
+
+    gapProps: {
+      onDragOver: (e) => {
+        if (draggingId === null) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      },
+
+      onDrop: (e) => {
+        if (draggingId === null) return;
+        e.preventDefault();
+        handleDrop();
+      },
+    },
 
     containerProps: {
       onDragLeave: (e) => {
