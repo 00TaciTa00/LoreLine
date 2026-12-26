@@ -29,7 +29,6 @@ const ID_PREFIX: EntityIdPrefix = "character";
 const LIST_LABELS: EntityListLabels = {
   title: "인물",
   createButton: "+ 새 인물",
-  searchPlaceholder: "인물 이름 검색",
   itemLabel: "인물",
   empty: "아직 등록된 인물이 없습니다.",
   noMatch: "검색과 일치하는 인물이 없습니다.",

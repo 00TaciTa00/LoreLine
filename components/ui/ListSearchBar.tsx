@@ -3,18 +3,16 @@
 type ListSearchBarProps = {
   value: string;
   onChange: (value: string) => void;
-  placeholder: string;
   /** 걸러진 결과 수 (검색 중일 때만 쓴다) */
   resultCount: number;
   isSearching: boolean;
-  /** 검색 중에는 순서를 바꿀 수 없다는 안내에 쓸 이름 */
+  /** 무엇을 찾는 칸인지. 낭독용 이름에 쓴다. 예: "인물" */
   itemLabel: string;
 };
 
 export function ListSearchBar({
   value,
   onChange,
-  placeholder,
   resultCount,
   isSearching,
   itemLabel,
@@ -22,11 +20,16 @@ export function ListSearchBar({
   return (
     <div>
       <div className="relative">
+        {/*
+          무엇을 찾는 칸인지는 페이지 제목이 이미 말해 주므로 보이는 글자는
+          "검색"으로 충분하다. 낭독기는 제목과 떨어져 이 칸만 읽을 수 있어
+          이름에는 대상을 남긴다.
+        */}
         <input
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
+          placeholder="검색"
           aria-label={`${itemLabel} 검색`}
           className="w-full rounded border border-zinc-300 px-3 py-2 pr-16 text-sm dark:border-zinc-700 dark:bg-zinc-950"
         />

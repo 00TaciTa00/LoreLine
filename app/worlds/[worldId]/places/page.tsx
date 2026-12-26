@@ -29,7 +29,6 @@ const ID_PREFIX: EntityIdPrefix = "place";
 const LIST_LABELS: EntityListLabels = {
   title: "공간",
   createButton: "+ 새 공간",
-  searchPlaceholder: "공간 이름 검색",
   itemLabel: "공간",
   empty: "아직 등록된 공간이 없습니다.",
   noMatch: "검색과 일치하는 공간이 없습니다.",
