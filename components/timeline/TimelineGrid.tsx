@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { EntityChip } from "@/components/ui/EntityChip";
 import {
@@ -9,8 +9,12 @@ import {
 } from "@/components/ui/ReorderButtons";
 import { useDragReorder } from "@/lib/hooks/useDragReorder";
 import type { EventItem } from "@/lib/api/types";
-import { buildGrid } from "@/lib/timeline/grid";
-import { laneLifespans, layoutRow } from "@/lib/timeline/grid-layout";
+import { buildGrid, type GridRow } from "@/lib/timeline/grid";
+import {
+  type LaneLifespan,
+  laneLifespans,
+  layoutRow,
+} from "@/lib/timeline/grid-layout";
 import type { Lane } from "@/lib/timeline/lanes";
 
 type TimelineGridProps = {
@@ -30,6 +34,15 @@ type TimelineGridProps = {
   isReorderingLane: boolean;
   /** 마지막 열 순서 변경이 저장에 실패했는지 */
   laneReorderFailed: boolean;
+  /**
+   * 펼친 행 안에서 사건을 옮겼을 때. 옮기는 사건을 뺀 그 행의 목록 기준
+   * 삽입 위치가 넘어온다.
+   */
+  onReorderInRow: (rowIndex: number, eventId: number, toIndex: number) => void;
+  /** 앞선 사건 순서 변경을 저장하는 중. 그동안 옮기기 버튼이 잠긴다. */
+  isReordering: boolean;
+  /** 마지막 사건 순서 변경이 저장에 실패했는지 */
+  reorderFailed: boolean;
 };
 
 /** 시간 라벨이 들어가는 왼쪽 고정 열 너비 */
@@ -46,6 +59,13 @@ const LANE_COL = "13rem";
  * 들쭉날쭉했다. 2개면 대개 한 줄에 들어간다.
  */
 const CHIP_LIMIT = 2;
+/**
+ * 위에 고정된 머릿행이 가리는 높이(어림값).
+ *
+ * 포커스를 따라 스크롤할 때 이만큼 여유를 둔다. 없으면 위로 옮긴 카드의
+ * 버튼이 머릿행 밑에 깔린 채 포커스를 갖는다.
+ */
+const HEADER_SCROLL_PADDING = "3rem";
 
 /**
  * 세로축=시간(위→아래), 가로축=인물/공간 격자.
@@ -57,6 +77,9 @@ const CHIP_LIMIT = 2;
  * 열마다 복제돼 같은 제목이 여러 번 읽혔고, 둘이 같은 자리에 있었다는 사실이
  * 화면에 남지 않았다. 가로지르느라 가운데 열을 덮는 문제는 행을 단으로 나눠
  * 푼다(lib/timeline/grid-layout.ts).
+ *
+ * 단은 겹침을 푸는 장치라 순서를 말해주지 않는다. 같은 시각 안의 순서를
+ * 보거나 바꾸려면 시각 칸의 단추로 그 행만 펼친다(#50).
  */
 export function TimelineGrid({
   events,
@@ -68,6 +91,9 @@ export function TimelineGrid({
   onReorderLane,
   isReorderingLane,
   laneReorderFailed,
+  onReorderInRow,
+  isReordering,
+  reorderFailed,
 }: TimelineGridProps) {
   const [draggingId, setDraggingId] = useState<number | null>(null);
   /** 삽입선을 그릴 행 사이 틈. 0이면 첫 행 앞, rows.length면 마지막 행 뒤. */
@@ -76,6 +102,40 @@ export function TimelineGrid({
   const [expandedChipIds, setExpandedChipIds] = useState<Set<number>>(
     () => new Set(),
   );
+
+  /**
+   * 순서를 보려고 펼쳐 둔 행에 속한 사건들.
+   *
+   * 평소에는 조밀하게 두고 필요한 행만 펼친다. 늘 펼쳐 두면 같은 시각의 일이
+   * 가로로 나란히 보이는 격자의 장점이 사라진다.
+   *
+   * 행이 아니라 사건 id로 들고 있는다. 행은 화면에 보이는 사건으로 그때그때
+   * 다시 묶인다(열 필터, 공간별↔인물별). 행 번호나 시각 라벨에 걸어 두면
+   * 행 구성이 바뀔 때 펼침이 엉뚱한 행으로 옮겨 간다. 펼쳐 둔 사건이 하나라도
+   * 들어 있는 행을 펼친 행으로 본다.
+   */
+  const [expandedEventIds, setExpandedEventIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  /**
+   * 마지막 순서 변경이 행 안에서 옮긴 것이었다면 그 사건.
+   *
+   * 저장 실패는 격자 전체가 하나의 상태로 받는다. 그대로 넘기면 펼쳐 둔 모든
+   * 행이 "되돌렸습니다"를 읽고, 행 사이로 끈 것이 실패해도 상관없는 행이
+   * 읽는다. 옮긴 사건이 들어 있는 행에만 실패를 알린다.
+   */
+  const [lastInRowMovedId, setLastInRowMovedId] = useState<number | null>(null);
+
+  function toggleRow(row: GridRow, isExpanded: boolean) {
+    setExpandedEventIds((prev) => {
+      const next = new Set(prev);
+      for (const event of row.events) {
+        if (isExpanded) next.delete(event.id);
+        else next.add(event.id);
+      }
+      return next;
+    });
+  }
 
   function toggleChips(eventId: number) {
     setExpandedChipIds((prev) => {
@@ -135,15 +195,18 @@ export function TimelineGrid({
    * 인물인가"를 말해주기 때문이다. 공간은 그런 식으로 읽히지 않는다 —
    * 장소는 사건 사이에 사라지는 것이 아니라 그냥 안 쓰인 것뿐이다.
    */
-  const lifespans =
+  const lifespans: Map<string, LaneLifespan> =
     axis === "character" ? laneLifespans(rows, laneIds) : new Map();
 
   return (
-    // 왼쪽에 고정된 시각 열이 포커스된 머릿행 버튼을 덮지 않도록, 포커스를
-    // 따라 스크롤할 때 그 너비만큼 여유를 둔다.
+    // 왼쪽에 고정된 시각 열과 위에 고정된 머릿행이 포커스된 버튼을 덮지
+    // 않도록, 포커스를 따라 스크롤할 때 그만큼 여유를 둔다.
     <div
       className="h-full overflow-auto"
-      style={{ scrollPaddingLeft: TIME_COL }}
+      style={{
+        scrollPaddingLeft: TIME_COL,
+        scrollPaddingTop: HEADER_SCROLL_PADDING,
+      }}
     >
       <ReorderAnnouncer message={laneDrag.announcement} />
       <div className="min-w-max">
@@ -208,145 +271,372 @@ export function TimelineGrid({
 
         {/* 시간 행 */}
         {rows.map((row, rowIndex) => {
-          const { placements, trackCount } = layoutRow(row, laneIds);
+          // 사건이 하나로 줄면 펼칠 것이 없다. 단추도 사라지므로 접힌 것으로 본다.
+          const isExpanded =
+            row.events.length > 1 &&
+            row.events.some((e) => expandedEventIds.has(e.id));
 
           return (
-            <div key={`${row.key}-${rowIndex}`}>
-              {/* 이 행 앞에 놓인다는 표시 */}
-              {draggingId !== null && dropGap === rowIndex && (
-                <div className="h-0.5 rounded bg-zinc-900 dark:bg-zinc-50" />
-              )}
+            <GridRowView
+              key={`${row.key}-${rowIndex}`}
+              row={row}
+              rowIndex={rowIndex}
+              isLastRow={rowIndex === rows.length - 1}
+              axis={axis}
+              visibleLanes={visibleLanes}
+              gridTemplateColumns={gridTemplateColumns}
+              lifespans={lifespans}
+              isExpanded={isExpanded}
+              onToggleExpand={() => toggleRow(row, isExpanded)}
+              draggingId={draggingId}
+              dropGap={dropGap}
+              setDraggingId={setDraggingId}
+              setDropGap={setDropGap}
+              onReorder={(eventId, gapIndex) => {
+                setLastInRowMovedId(null);
+                onReorder(eventId, gapIndex);
+              }}
+              onReorderInRow={(index, eventId, toIndex) => {
+                setLastInRowMovedId(eventId);
+                onReorderInRow(index, eventId, toIndex);
+              }}
+              isReordering={isReordering}
+              reorderFailed={
+                reorderFailed &&
+                row.events.some((e) => e.id === lastInRowMovedId)
+              }
+              expandedChipIds={expandedChipIds}
+              onToggleChips={toggleChips}
+              onSelectEvent={onSelectEvent}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
+/**
+ * 격자의 시간 행 하나.
+ *
+ * 평소에는 가로로 겹치는 사건만 아래 단으로 내려 조밀하게 그린다. 펼치면 한
+ * 사건이 한 단을 차지해 작중 순서대로 위에서 아래로 늘어서고, 그 안에서
+ * 끌거나 버튼으로 순서를 바꿀 수 있다.
+ *
+ * 행마다 컴포넌트를 따로 두는 것은 행 안 순서 변경(useDragReorder)이 행마다
+ * 제 상태를 가져야 하기 때문이다. 훅은 반복문 안에서 부를 수 없다.
+ */
+function GridRowView({
+  row,
+  rowIndex,
+  isLastRow,
+  axis,
+  visibleLanes,
+  gridTemplateColumns,
+  lifespans,
+  isExpanded,
+  onToggleExpand,
+  draggingId,
+  dropGap,
+  setDraggingId,
+  setDropGap,
+  onReorder,
+  onReorderInRow,
+  isReordering,
+  reorderFailed,
+  expandedChipIds,
+  onToggleChips,
+  onSelectEvent,
+}: {
+  row: GridRow;
+  rowIndex: number;
+  isLastRow: boolean;
+  axis: "place" | "character";
+  visibleLanes: Lane[];
+  gridTemplateColumns: string;
+  lifespans: Map<string, LaneLifespan>;
+  /** 순서를 보려고 펼쳐 둔 행인가 */
+  isExpanded: boolean;
+  onToggleExpand: () => void;
+  /** 행 사이로 끌고 있는 사건. 격자 전체가 함께 쓰는 상태다. */
+  draggingId: number | null;
+  dropGap: number | null;
+  setDraggingId: (id: number | null) => void;
+  setDropGap: (gap: number | null) => void;
+  onReorder: TimelineGridProps["onReorder"];
+  onReorderInRow: TimelineGridProps["onReorderInRow"];
+  isReordering: boolean;
+  reorderFailed: boolean;
+  expandedChipIds: Set<number>;
+  onToggleChips: (eventId: number) => void;
+  onSelectEvent: (eventId: number) => void;
+}) {
+  const { placements, trackCount } = layoutRow(
+    row,
+    visibleLanes.map((l) => l.id),
+    { stacked: isExpanded },
+  );
+  /** 시각 글자의 id. 펼침 단추가 어느 시각의 것인지 이걸로 가리킨다. */
+  const timeId = useId();
+
+  /**
+   * 펼친 행 안의 순서 변경. 접혀 있으면 꺼진다.
+   *
+   * 격자 전체의 끌기(행 사이로 옮기기)와는 상태가 따로다. 펼친 행의 카드는
+   * 이쪽 끌기만 시작하므로, 펼친 채로는 다른 행으로 옮길 수 없다. 둘을 한
+   * 번에 받으면 "행 안의 이 자리"와 "행 사이의 이 틈"이 겹쳐, 놓은 자리와
+   * 결과가 어긋난다.
+   */
+  const inRow = useDragReorder(
+    row.events.map((e) => e.id),
+    (eventId, toIndex) => onReorderInRow(rowIndex, eventId, toIndex),
+    {
+      enabled: isExpanded,
+      busy: isReordering,
+      failed: reorderFailed,
+      labelOf: (id) => row.events.find((e) => e.id === id)?.title ?? "",
+    },
+  );
+
+  return (
+    <div>
+      {/* 이 행 앞에 놓인다는 표시 */}
+      {draggingId !== null && dropGap === rowIndex && (
+        <div className="h-0.5 rounded bg-zinc-900 dark:bg-zinc-50" />
+      )}
+
+      <div
+        className="grid border-b border-zinc-100 dark:border-zinc-800"
+        style={{
+          gridTemplateColumns,
+          // 단 수만큼 줄을 만든다. 가로로 겹친 사건이 아래로 내려간다.
+          gridTemplateRows: `repeat(${trackCount}, auto)`,
+        }}
+        onDragOver={(e) => {
+          if (draggingId === null) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          // 행의 위/아래 절반 중 어디에 있는지로 삽입할 틈을 정한다.
+          // 어느 열에 놓든 행 위치만 본다(가로 이동은 순서와 무관).
+          const rect = e.currentTarget.getBoundingClientRect();
+          const isBottomHalf = e.clientY > rect.top + rect.height / 2;
+          setDropGap(isBottomHalf ? rowIndex + 1 : rowIndex);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          if (draggingId !== null && dropGap !== null) {
+            onReorder(draggingId, dropGap);
+          }
+          setDraggingId(null);
+          setDropGap(null);
+        }}
+        {...inRow.containerProps}
+      >
+        {/*
+          가로로 스크롤해도 지금 보는 사건이 언제 일인지 알 수 있도록
+          고정. 배경색을 직접 줘야 한다. 없으면 밑을 지나가는 카드가
+          글자에 겹쳐 보인다.
+
+          왼쪽 색 띠는 이 행이 어느 상위 기간에 속하는지 나타낸다.
+          기간이 없어도 띠 자리는 비워 두지 않고 투명하게 남긴다. 안
+          그러면 기간이 있는 행과 글자 시작 위치가 4px 어긋난다.
+
+          단이 여러 개여도 시각은 한 번만 쓰므로 세로로 전부 관통한다.
+
+          펼친 행에서 끄는 동안에는 이 칸 위에서 놓아도 마지막으로 가리킨
+          자리에 들어간다. 가로로 스크롤하면 이 칸이 놓을 자리 일부를 덮는데,
+          삽입선이 보이는 채로 놓았다가 아무 일도 안 일어나면 안 된다.
+        */}
+        <div
+          className="sticky left-0 z-20 border-l-4 border-r border-zinc-100 bg-background px-3 py-3 dark:border-zinc-800"
+          style={{
+            borderLeftColor: row.eraColor ?? "transparent",
+            gridColumn: 1,
+            gridRow: "1 / -1",
+          }}
+          {...inRow.gapProps}
+        >
+          {/*
+            상위 기간과 하위 시각이 개행으로 나뉘어 들어온다.
+            whitespace-pre-line이 없으면 HTML이 공백으로 뭉갠다.
+
+            break-keep은 한국어가 단어 중간에서 갈라지는 것을 막는다.
+            기본값으로는 "제3 성력, 알라그 시" / "대 :"처럼 끊긴다.
+          */}
+          <p
+            id={row.events.length > 1 ? timeId : undefined}
+            className="whitespace-pre-line break-keep text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          >
+            {row.displayTime}
+          </p>
+
+          {/*
+            사건이 하나뿐이면 따질 순서가 없어 단추를 두지 않는다.
+            이름은 펼치든 접든 같게 두고 상태는 aria-expanded로 알린다.
+            행마다 이름이 같으므로 어느 시각의 단추인지는 시각 글자를 설명으로
+            이어 붙여 알린다.
+          */}
+          {row.events.length > 1 && (
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              aria-expanded={isExpanded}
+              aria-describedby={timeId}
+              title="같은 시각 안의 순서를 보고 바꿉니다"
+              className="-ml-1.5 mt-1 flex min-h-6 items-center gap-1 rounded px-1.5 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+            >
+              <span aria-hidden>{isExpanded ? "▾" : "▸"}</span>
+              사건 순서 · {row.events.length}개
+            </button>
+          )}
+        </div>
+
+        {/*
+          열 배경. 구분선과 흐름선만 그리고 카드는 그 위에 따로 놓는다.
+          카드가 여러 열을 가로지르므로 칸 안에 넣을 수 없기 때문이다.
+        */}
+        {visibleLanes.map((lane, laneIndex) => (
+          <LaneBackground
+            key={`bg-${lane.id}`}
+            color={lane.color}
+            column={laneIndex + 2}
+            trackCount={trackCount}
+            lifespan={lifespans.get(lane.id)}
+            rowIndex={rowIndex}
+          />
+        ))}
+
+        {/*
+          펼친 행에서 끌어 놓을 자리. 단마다 행 전체 폭으로 깐다.
+
+          카드는 자기가 걸친 열만 차지한다. 놓을 자리를 카드에만 두면 다른 열에
+          있는 카드 위아래로는 놓을 수 없다. 어느 열 위에서 놓든 그 단의
+          자리로 받는다.
+        */}
+        {isExpanded &&
+          placements.map((placement, index) => {
+            const item = inRow.itemProps(placement.event.id, index);
+            return (
               <div
-                className="grid border-b border-zinc-100 dark:border-zinc-800"
-                style={{
-                  gridTemplateColumns,
-                  // 단 수만큼 줄을 만든다. 가로로 겹친 사건이 아래로 내려간다.
-                  gridTemplateRows: `repeat(${trackCount}, auto)`,
-                }}
-                onDragOver={(e) => {
-                  if (draggingId === null) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                  // 행의 위/아래 절반 중 어디에 있는지로 삽입할 틈을 정한다.
-                  // 어느 열에 놓든 행 위치만 본다(가로 이동은 순서와 무관).
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const isBottomHalf = e.clientY > rect.top + rect.height / 2;
-                  setDropGap(isBottomHalf ? rowIndex + 1 : rowIndex);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (draggingId !== null && dropGap !== null) {
-                    onReorder(draggingId, dropGap);
-                  }
-                  setDraggingId(null);
-                  setDropGap(null);
-                }}
+                key={`slot-${placement.event.id}`}
+                className="relative"
+                style={{ gridColumn: "2 / -1", gridRow: placement.track + 1 }}
+                onDragOver={item.onDragOver}
+                onDrop={item.onDrop}
               >
-                {/*
-                  가로로 스크롤해도 지금 보는 사건이 언제 일인지 알 수 있도록
-                  고정. 배경색을 직접 줘야 한다. 없으면 밑을 지나가는 카드가
-                  글자에 겹쳐 보인다.
-
-                  왼쪽 색 띠는 이 행이 어느 상위 기간에 속하는지 나타낸다.
-                  기간이 없어도 띠 자리는 비워 두지 않고 투명하게 남긴다. 안
-                  그러면 기간이 있는 행과 글자 시작 위치가 4px 어긋난다.
-
-                  단이 여러 개여도 시각은 한 번만 쓰므로 세로로 전부 관통한다.
-                */}
-                <div
-                  className="sticky left-0 z-20 border-l-4 border-r border-zinc-100 bg-background px-3 py-3 dark:border-zinc-800"
-                  style={{
-                    borderLeftColor: row.eraColor ?? "transparent",
-                    gridColumn: 1,
-                    gridRow: "1 / -1",
-                  }}
-                >
-                  {/*
-                    상위 기간과 하위 시각이 개행으로 나뉘어 들어온다.
-                    whitespace-pre-line이 없으면 HTML이 공백으로 뭉갠다.
-
-                    break-keep은 한국어가 단어 중간에서 갈라지는 것을 막는다.
-                    기본값으로는 "제3 성력, 알라그 시" / "대 :"처럼 끊긴다.
-                  */}
-                  <p className="whitespace-pre-line break-keep text-sm font-medium text-zinc-700 dark:text-zinc-300">
-                    {row.displayTime}
-                  </p>
-                </div>
-
-                {/*
-                  열 배경. 구분선과 흐름선만 그리고 카드는 그 위에 따로 놓는다.
-                  카드가 여러 열을 가로지르므로 칸 안에 넣을 수 없기 때문이다.
-                */}
-                {visibleLanes.map((lane, laneIndex) => (
-                  <LaneBackground
-                    key={`bg-${lane.id}`}
-                    color={lane.color}
-                    column={laneIndex + 2}
-                    trackCount={trackCount}
-                    lifespan={lifespans.get(lane.id)}
-                    rowIndex={rowIndex}
+                {inRow.showLineAt(index) && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-0 top-0 h-0.5 bg-zinc-900 dark:bg-zinc-50"
                   />
-                ))}
-
-                {/* 사건 카드 */}
-                {placements.map((placement) => (
-                  <div
-                    key={placement.event.id}
-                    className="relative z-10 px-2 py-2"
-                    style={{
-                      // 격자 열 번호는 1부터고 1번은 시각 열이라 +2.
-                      gridColumn: `${placement.startLane + 2} / ${
-                        placement.endLane + 3
-                      }`,
-                      gridRow: placement.track + 1,
-                    }}
-                  >
-                    <EventCard
-                      event={placement.event}
-                      axis={axis}
-                      segments={visibleLanes
-                        .slice(placement.startLane, placement.endLane + 1)
-                        .map((lane, offset) =>
-                          placement.laneIndexes.includes(
-                            placement.startLane + offset,
-                          )
-                            ? lane.color
-                            : null,
-                        )}
-                      eraColor={row.eraColor}
-                      isDragging={draggingId === placement.event.id}
-                      isExpanded={expandedChipIds.has(placement.event.id)}
-                      onToggleChips={() => toggleChips(placement.event.id)}
-                      onOpen={() => onSelectEvent(placement.event.id)}
-                      onDragStart={(e) => {
-                        setDraggingId(placement.event.id);
-                        e.dataTransfer.effectAllowed = "move";
-                        // Firefox는 데이터가 있어야 드래그를 시작한다.
-                        e.dataTransfer.setData(
-                          "text/plain",
-                          String(placement.event.id),
-                        );
-                      }}
-                      onDragEnd={() => {
-                        setDraggingId(null);
-                        setDropGap(null);
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-
-              {/* 마지막 행 뒤에 놓는 경우 */}
-              {draggingId !== null &&
-                rowIndex === rows.length - 1 &&
-                dropGap === rows.length && (
-                  <div className="h-0.5 rounded bg-zinc-900 dark:bg-zinc-50" />
                 )}
+                {index === placements.length - 1 &&
+                  inRow.showLineAt(index + 1) && (
+                    <span
+                      aria-hidden
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-zinc-900 dark:bg-zinc-50"
+                    />
+                  )}
+              </div>
+            );
+          })}
+
+        {/* 사건 카드 */}
+        {placements.map((placement, index) => {
+          const eventId = placement.event.id;
+          // 펼친 행의 카드는 행 안 끌기를, 접힌 행의 카드는 행 사이 끌기를 시작한다.
+          const item = isExpanded ? inRow.itemProps(eventId, index) : null;
+
+          const card = (
+            <EventCard
+              event={placement.event}
+              axis={axis}
+              segments={visibleLanes
+                .slice(placement.startLane, placement.endLane + 1)
+                .map((lane, offset) =>
+                  placement.laneIndexes.includes(placement.startLane + offset)
+                    ? lane.color
+                    : null,
+                )}
+              eraColor={row.eraColor}
+              isDragging={(item ? inRow.draggingId : draggingId) === eventId}
+              isExpanded={expandedChipIds.has(eventId)}
+              onToggleChips={() => onToggleChips(eventId)}
+              onOpen={() => onSelectEvent(eventId)}
+              onDragStart={
+                item
+                  ? item.onDragStart
+                  : (e) => {
+                      setDraggingId(eventId);
+                      e.dataTransfer.effectAllowed = "move";
+                      // Firefox는 데이터가 있어야 드래그를 시작한다.
+                      e.dataTransfer.setData("text/plain", String(eventId));
+                    }
+              }
+              onDragEnd={
+                item
+                  ? item.onDragEnd
+                  : () => {
+                      setDraggingId(null);
+                      setDropGap(null);
+                    }
+              }
+            />
+          );
+
+          return (
+            <div
+              key={eventId}
+              className={
+                isExpanded
+                  ? "relative z-10 flex items-stretch gap-1 px-2 py-2"
+                  : "relative z-10 px-2 py-2"
+              }
+              style={{
+                // 격자 열 번호는 1부터고 1번은 시각 열이라 +2.
+                gridColumn: `${placement.startLane + 2} / ${
+                  placement.endLane + 3
+                }`,
+                gridRow: placement.track + 1,
+              }}
+              onDragOver={item?.onDragOver}
+              onDrop={item?.onDrop}
+            >
+              {isExpanded ? (
+                <>
+                  {/* 단 번호가 곧 작중 순서다. 숫자로도 적어 둔다. */}
+                  <span className="flex w-5 shrink-0 items-center justify-center text-xs font-medium tabular-nums text-zinc-500">
+                    {/* 숫자와 "번째"가 따로 읽히지 않게 낭독용 글자를 한 덩어리로 둔다. */}
+                    <span aria-hidden>{index + 1}</span>
+                    <span className="sr-only">{index + 1}번째</span>
+                  </span>
+                  <div className="min-w-0 flex-1">{card}</div>
+                  {/*
+                    카드 안이 아니라 옆에 둔다. 카드는 끌 수 있는 요소라 그 안에
+                    버튼을 넣으면 터치에서 누르기와 끌기가 부딪힌다.
+                  */}
+                  <ReorderButtons
+                    drag={inRow}
+                    id={eventId}
+                    label={placement.event.title}
+                    layout="column"
+                  />
+                </>
+              ) : (
+                card
+              )}
             </div>
           );
         })}
       </div>
+
+      {/* 펼칠 때 함께 생겨, 옮긴 결과가 들어오는 순간에는 이미 화면에 있다. */}
+      {isExpanded && <ReorderAnnouncer message={inRow.announcement} />}
+
+      {/* 마지막 행 뒤에 놓는 경우 */}
+      {draggingId !== null && isLastRow && dropGap === rowIndex + 1 && (
+        <div className="h-0.5 rounded bg-zinc-900 dark:bg-zinc-50" />
+      )}
     </div>
   );
 }

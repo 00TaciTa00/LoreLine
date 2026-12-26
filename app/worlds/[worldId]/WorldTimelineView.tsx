@@ -10,7 +10,10 @@ import { LaneFilter } from "@/components/timeline/LaneFilter";
 import { TimelineGrid } from "@/components/timeline/TimelineGrid";
 import { ViewToggle } from "@/components/timeline/ViewToggle";
 import { buildGrid, laneEventCounts } from "@/lib/timeline/grid";
-import { placementForRowDrop } from "@/lib/timeline/grid-reorder";
+import {
+  placementForInRowDrop,
+  placementForRowDrop,
+} from "@/lib/timeline/grid-reorder";
 import { computeLanes } from "@/lib/timeline/lanes";
 import type { EventItem } from "@/lib/api/types";
 import { useCharacters, useReorderCharacter } from "@/lib/query/characters";
@@ -70,14 +73,44 @@ export function WorldTimelineView() {
    */
   function handleGridReorder(eventId: number, gapIndex: number) {
     if (!gridAxis) return;
-    // 격자가 그린 것과 같은 행 구성을 다시 만들어야 틈 번호가 맞는다.
+    const placement = placementForRowDrop(
+      gridRows(gridAxis),
+      eventId,
+      gapIndex,
+    );
+    if (placement === null) return;
+    reorderEvent.mutate({ eventId, placement });
+  }
+
+  /**
+   * 격자에서 펼친 행 안의 순서를 바꿨을 때. 같은 시각 안에서만 자리가 바뀐다.
+   */
+  function handleGridInRowReorder(
+    rowIndex: number,
+    eventId: number,
+    toIndex: number,
+  ) {
+    if (!gridAxis) return;
+    const placement = placementForInRowDrop(
+      gridRows(gridAxis),
+      rowIndex,
+      eventId,
+      toIndex,
+      events ?? [],
+    );
+    if (placement === null) return;
+    reorderEvent.mutate({ eventId, placement });
+  }
+
+  /**
+   * 격자가 그린 것과 같은 행 구성을 다시 만든다. 격자가 넘겨주는 틈 번호와
+   * 행 번호는 이 구성을 기준으로 한 값이라, 같은 것을 놓고 풀어야 맞는다.
+   */
+  function gridRows(axis: "place" | "character") {
     const visibleLaneIds = new Set(
       lanes.filter((l) => !hiddenLaneIds.has(l.id)).map((l) => l.id),
     );
-    const rows = buildGrid(events ?? [], gridAxis, visibleLaneIds);
-    const placement = placementForRowDrop(rows, eventId, gapIndex);
-    if (placement === null) return;
-    reorderEvent.mutate({ eventId, placement });
+    return buildGrid(events ?? [], axis, visibleLaneIds);
   }
 
   /**
@@ -182,6 +215,9 @@ export function WorldTimelineView() {
             onReorderLane={handleLaneReorder}
             isReorderingLane={reorderLane.isPending}
             laneReorderFailed={reorderLane.isError}
+            onReorderInRow={handleGridInRowReorder}
+            isReordering={reorderEvent.isPending}
+            reorderFailed={reorderEvent.isError}
           />
         ) : (
           <EventCardList

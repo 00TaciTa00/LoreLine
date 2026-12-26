@@ -46,8 +46,17 @@ function overlaps(a: Placement, startLane: number, endLane: number): boolean {
  * 한 행의 사건들을 가로 구간 + 단으로 배치한다.
  *
  * @param laneIds 화면에 보이는 레인 id를 왼쪽부터 나열한 것
+ * @param options.stacked true면 겹치든 말든 **사건마다 단을 따로 준다.**
+ *   평소 배치에서 단은 가로 겹침을 푸는 장치일 뿐이라, 겹치지 않는 두 사건은
+ *   같은 단에 나란히 놓이고 무엇이 먼저인지 화면에 남지 않는다. 행을 펼쳐
+ *   순서를 보여줄 때는 단 번호가 곧 작중 순서가 되게 한다(#50).
  */
-export function layoutRow(row: GridRow, laneIds: string[]): RowLayout {
+export function layoutRow(
+  row: GridRow,
+  laneIds: string[],
+  options?: { stacked?: boolean },
+): RowLayout {
+  const stacked = options?.stacked ?? false;
   const laneIndexById = new Map(laneIds.map((id, index) => [id, index]));
 
   // 사건 하나가 걸친 레인 인덱스를 모은다.
@@ -75,10 +84,12 @@ export function layoutRow(row: GridRow, laneIds: string[]): RowLayout {
     const startLane = sorted[0];
     const endLane = sorted[sorted.length - 1];
 
-    // 겹치지 않는 첫 단에 놓는다.
-    let track = tracks.findIndex(
-      (placed) => !placed.some((p) => overlaps(p, startLane, endLane)),
-    );
+    // 겹치지 않는 첫 단에 놓는다. 펼친 행은 늘 새 단을 만든다.
+    let track = stacked
+      ? -1
+      : tracks.findIndex(
+          (placed) => !placed.some((p) => overlaps(p, startLane, endLane)),
+        );
     if (track === -1) {
       track = tracks.length;
       tracks.push([]);
