@@ -9,6 +9,10 @@ import { ListSearchBar } from "@/components/ui/ListSearchBar";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Modal } from "@/components/ui/Modal";
 import {
+  ReorderAnnouncer,
+  ReorderButtons,
+} from "@/components/ui/ReorderButtons";
+import {
   RichTextEditor,
   RichTextView,
   isEmptyRichText,
@@ -65,7 +69,12 @@ export default function PlacesPage() {
       reorderPlace.mutate({ placeId, placement });
     },
     // 걸러진 목록에서 끌면 숨은 항목 사이 어디에 놓였는지 알 수 없다.
-    { enabled: !search.isSearching },
+    {
+      enabled: !search.isSearching,
+      busy: reorderPlace.isPending,
+      failed: reorderPlace.isError,
+      labelOf: (id) => places?.find((item) => item.id === id)?.name ?? "",
+    },
   );
 
   return (
@@ -143,6 +152,7 @@ export default function PlacesPage() {
                       </p>
                     )}
                   </button>
+                  <ReorderButtons drag={drag} id={p.id} label={p.name} />
                   <button
                     type="button"
                     onClick={() =>
@@ -188,6 +198,7 @@ export default function PlacesPage() {
             </li>
           ))}
         </ul>
+        <ReorderAnnouncer message={drag.announcement} />
       </div>
 
       {modalPlace && (

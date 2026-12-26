@@ -34,6 +34,35 @@ export function placementForDrop(
   return rest[clamped - 1].id;
 }
 
+/** 버튼으로 한 칸 옮길 때의 방향. -1이면 앞(위·왼쪽), 1이면 뒤(아래·오른쪽). */
+export type ReorderStep = -1 | 1;
+
+/**
+ * 버튼으로 한 칸 옮길 때의 삽입 위치.
+ *
+ * 끌기와 같은 약속을 따른다. 돌려주는 값은 "옮기는 항목을 제외한 목록"에서의
+ * 자리라서 그대로 placementForDrop에 넘길 수 있다. 버튼과 끌기가 같은 경로를
+ * 타야 둘의 결과가 어긋나지 않는다.
+ *
+ * 항목을 빼고 나면 뒤쪽이 한 칸씩 당겨지므로, 뒤로 한 칸은 "다음 항목 뒤"인
+ * index + 1이고 앞으로 한 칸은 index - 1이다.
+ *
+ * @returns 더 갈 곳이 없거나(양 끝) 목록에 없는 id면 null.
+ */
+export function toIndexForStep(
+  ids: number[],
+  id: number,
+  step: ReorderStep,
+): number | null {
+  const index = ids.indexOf(id);
+  if (index === -1) return null;
+
+  const target = index + step;
+  if (target < 0 || target >= ids.length) return null;
+
+  return target;
+}
+
 /**
  * 서버 응답을 기다리는 동안 화면 순서를 먼저 바꾼다(낙관적 갱신).
  * 실제 sort_key는 서버가 정하므로 여기서는 배열 순서만 맞춘다.
