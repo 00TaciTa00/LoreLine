@@ -3,6 +3,10 @@
 import { useState } from "react";
 
 import { EntityChip } from "@/components/ui/EntityChip";
+import {
+  ReorderAnnouncer,
+  ReorderButtons,
+} from "@/components/ui/ReorderButtons";
 import { useDragReorder } from "@/lib/hooks/useDragReorder";
 import type { EventItem } from "@/lib/api/types";
 import { buildGrid } from "@/lib/timeline/grid";
@@ -22,6 +26,10 @@ type TimelineGridProps = {
    * 삽입 위치가 넘어온다.
    */
   onReorderLane: (entityId: number, toIndex: number) => void;
+  /** 앞선 열 순서 변경을 저장하는 중. 그동안 옮기기 버튼이 잠긴다. */
+  isReorderingLane: boolean;
+  /** 마지막 열 순서 변경이 저장에 실패했는지 */
+  laneReorderFailed: boolean;
 };
 
 /** 시간 라벨이 들어가는 왼쪽 고정 열 너비 */
@@ -58,6 +66,8 @@ export function TimelineGrid({
   onSelectEvent,
   onReorder,
   onReorderLane,
+  isReorderingLane,
+  laneReorderFailed,
 }: TimelineGridProps) {
   const [draggingId, setDraggingId] = useState<number | null>(null);
   /** 삽입선을 그릴 행 사이 틈. 0이면 첫 행 앞, rows.length면 마지막 행 뒤. */
@@ -90,7 +100,13 @@ export function TimelineGrid({
   const laneDrag = useDragReorder(
     visibleLanes.map((l) => l.entityId),
     onReorderLane,
-    { axis: "horizontal", enabled: canReorderLanes },
+    {
+      axis: "horizontal",
+      enabled: canReorderLanes,
+      busy: isReorderingLane,
+      failed: laneReorderFailed,
+      labelOf: (id) => visibleLanes.find((l) => l.entityId === id)?.label ?? "",
+    },
   );
 
   if (visibleLanes.length === 0) {
@@ -123,7 +139,13 @@ export function TimelineGrid({
     axis === "character" ? laneLifespans(rows, laneIds) : new Map();
 
   return (
-    <div className="h-full overflow-auto">
+    // 왼쪽에 고정된 시각 열이 포커스된 머릿행 버튼을 덮지 않도록, 포커스를
+    // 따라 스크롤할 때 그 너비만큼 여유를 둔다.
+    <div
+      className="h-full overflow-auto"
+      style={{ scrollPaddingLeft: TIME_COL }}
+    >
+      <ReorderAnnouncer message={laneDrag.announcement} />
       <div className="min-w-max">
         {/*
           열 머리글: 세로 스크롤해도 계속 보이도록 고정.
@@ -145,7 +167,7 @@ export function TimelineGrid({
               {...laneDrag.itemProps(lane.entityId, index)}
               title={
                 canReorderLanes
-                  ? "끌어서 순서를 바꿉니다"
+                  ? "끌거나 화살표 버튼으로 순서를 바꿉니다"
                   : "필터로 숨긴 열이 있어 순서를 바꿀 수 없습니다"
               }
               className={`relative border-r border-zinc-100 px-3 py-2 dark:border-zinc-800 ${
@@ -172,7 +194,13 @@ export function TimelineGrid({
                   className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: lane.color }}
                 />
-                <span className="truncate">{lane.label}</span>
+                <span className="min-w-0 flex-1 truncate">{lane.label}</span>
+                <ReorderButtons
+                  drag={laneDrag}
+                  id={lane.entityId}
+                  label={lane.label}
+                  axis="horizontal"
+                />
               </span>
             </div>
           ))}

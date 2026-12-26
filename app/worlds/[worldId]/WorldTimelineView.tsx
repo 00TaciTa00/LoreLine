@@ -33,6 +33,9 @@ export function WorldTimelineView() {
   const reorderPlace = useReorderPlace(worldId);
   const reorderCharacter = useReorderCharacter(worldId);
 
+  // 격자 열 순서는 지금 보는 축의 것을 고친다.
+  const reorderLane = viewMode === "place" ? reorderPlace : reorderCharacter;
+
   const [modalEvent, setModalEvent] = useState<EventItem | "new" | null>(null);
 
   // 격자에서 숨긴 열. 공간축과 인물축이 서로 독립적으로 기억되도록 나눠 둔다.
@@ -131,6 +134,15 @@ export function WorldTimelineView() {
               label={gridAxis === "place" ? "공간" : "인물"}
             />
           )}
+          {/*
+            머릿행의 title은 마우스를 올려야 보여 터치에서는 전달되지 않는다.
+            왜 옮기기 버튼이 흐려졌는지 글로 남긴다.
+          */}
+          {gridAxis && hiddenLaneIds.size > 0 && (
+            <p className="text-xs text-zinc-500">
+              숨긴 열이 있어 열 순서를 바꿀 수 없습니다.
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -168,6 +180,8 @@ export function WorldTimelineView() {
             }
             onReorder={handleGridReorder}
             onReorderLane={handleLaneReorder}
+            isReorderingLane={reorderLane.isPending}
+            laneReorderFailed={reorderLane.isError}
           />
         ) : (
           <EventCardList
@@ -176,6 +190,8 @@ export function WorldTimelineView() {
               setModalEvent(events?.find((e) => e.id === id) ?? null)
             }
             onReorder={handleReorder}
+            isReordering={reorderEvent.isPending}
+            reorderFailed={reorderEvent.isError}
           />
         )}
       </div>

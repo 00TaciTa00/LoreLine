@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { type ReorderStep, toIndexForStep } from "@/lib/timeline/reorder";
+
 /**
  * 끌어서 재정렬하는 공통 동작.
  *
@@ -14,8 +16,9 @@ import { useState } from "react";
  * 때 기준이 다르면 한 항목에 선이 두 개 그려지는 식으로 어긋나므로, 화면 기준
  * 하나만 유지하다가 놓는 순간에 한 번만 변환한다.
  *
- * HTML5 드래그는 터치·키보드로 동작하지 않는다. 호출하는 쪽에서 대체 수단을
- * 함께 제공해야 한다.
+ * HTML5 드래그는 터치·키보드로 동작하지 않는다. 그래서 한 칸씩 옮기는
+ * `move`를 함께 내준다(components/ui/ReorderButtons.tsx가 쓴다). 끌기와 같은
+ * onReorder로 이어지고 `enabled` 규칙도 같이 따른다.
  */
 /**
  * 끌 수 없을 때는 빈 객체가 나온다. 그대로 펼쳐 쓰면 draggable 속성과
@@ -39,6 +42,16 @@ export type DragReorder = {
   /** 목록 바깥으로 나가면 삽입선을 지운다 */
   containerProps:
     { onDragLeave: (e: React.DragEvent) => void } | Record<string, never>;
+  /** 버튼으로 그 방향에 한 칸 옮길 자리가 있는지. 끌 수 없을 때는 늘 false. */
+  canMove: (id: number, step: ReorderStep) => boolean;
+  /** 버튼으로 한 칸 옮긴다. 갈 곳이 없거나 저장 중이면 아무 일도 하지 않는다. */
+  move: (id: number, step: ReorderStep) => void;
+  /** 앞선 순서 변경을 저장하는 중 */
+  isBusy: boolean;
+  /** 버튼으로 옮긴 결과. 화면 낭독기에 읽어 줄 문장이다. */
+  announcement: string;
+  /** 지금 화면 순서에서 이 항목의 자리. 없으면 -1. */
+  positionOf: (id: number) => number;
 };
 
 export function useDragReorder(
@@ -59,12 +72,31 @@ export function useDragReorder(
      * 있는지 재는 축뿐이다.
      */
     axis?: "vertical" | "horizontal";
+    /**
+     * 앞선 순서 변경을 저장하는 중이면 true. 그동안 버튼 이동을 받지 않는다.
+     * 버튼은 끌기와 달리 연달아 누르기 쉬운데, 요청이 겹치면 먼저 끝난
+     * 재조회가 뒤 요청의 낙관적 갱신을 덮어 순서가 잠깐 되돌아간다.
+     */
+    busy?: boolean;
+    /** 옮긴 결과를 알릴 때 쓸 항목 이름 */
+    labelOf?: (id: number) => string;
+    /**
+     * 마지막 순서 변경이 저장에 실패했으면 true. 화면은 원래 순서로
+     * 되돌아가는데 "옮겼다"는 알림이 그대로 남으면 거짓이 되므로 바꿔 읽는다.
+     */
+    failed?: boolean;
   },
 ): DragReorder {
   const enabled = options?.enabled ?? true;
   const axis = options?.axis ?? "vertical";
+  const isBusy = options?.busy ?? false;
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dropGap, setDropGap] = useState<number | null>(null);
+  const [moveAnnouncement, setAnnouncement] = useState("");
+  const announcement = options?.failed
+    ? "순서를 저장하지 못해 원래대로 되돌렸습니다"
+    : moveAnnouncement;
+  const positionOf = (id: number) => ids.indexOf(id);
 
   function reset() {
     setDraggingId(null);
@@ -88,11 +120,34 @@ export function useDragReorder(
       showLineAt: () => false,
       itemProps: () => ({}),
       containerProps: {},
+      canMove: () => false,
+      move: () => {},
+      isBusy,
+      announcement,
+      positionOf,
     };
   }
 
   return {
     draggingId,
+    isBusy,
+    announcement,
+    positionOf,
+
+    canMove: (id, step) => toIndexForStep(ids, id, step) !== null,
+
+    move: (id, step) => {
+      if (isBusy) return;
+      const toIndex = toIndexForStep(ids, id, step);
+      if (toIndex === null) return;
+
+      onReorder(id, toIndex);
+      // "카슬: 5개 중 2번째". 조사(을/를)를 고를 필요가 없는 꼴로 둔다.
+      const label = options?.labelOf?.(id) ?? "";
+      setAnnouncement(
+        `${label ? `${label}: ` : ""}${ids.length}개 중 ${toIndex + 1}번째`,
+      );
+    },
 
     showLineAt: (gap) => draggingId !== null && dropGap === gap,
 

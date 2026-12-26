@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { EventItem } from "@/lib/api/types";
 
-import { placementForDrop, reorderById } from "./reorder";
+import { placementForDrop, reorderById, toIndexForStep } from "./reorder";
 
 function ev(id: number, title: string): EventItem {
   return {
@@ -107,5 +107,56 @@ describe("reorderById", () => {
     // A를 맨 뒤로 끌었을 때
     const toEnd = placementForDrop(list, 1, 3)!;
     expect(titles(reorderById(list, 1, toEnd))).toEqual(["B", "C", "D", "A"]);
+  });
+});
+
+describe("toIndexForStep", () => {
+  const ids = [1, 2, 3, 4];
+
+  it("한 칸 앞으로: 끌던 항목을 뺀 목록에서 바로 앞 자리", () => {
+    expect(toIndexForStep(ids, 3, -1)).toBe(1);
+  });
+
+  it("한 칸 뒤로: 다음 항목 뒤 자리", () => {
+    expect(toIndexForStep(ids, 2, 1)).toBe(2);
+  });
+
+  it("맨 앞에서는 더 앞으로 갈 수 없다", () => {
+    expect(toIndexForStep(ids, 1, -1)).toBeNull();
+  });
+
+  it("맨 뒤에서는 더 뒤로 갈 수 없다", () => {
+    expect(toIndexForStep(ids, 4, 1)).toBeNull();
+  });
+
+  it("목록에 없는 id는 null", () => {
+    expect(toIndexForStep(ids, 99, 1)).toBeNull();
+  });
+
+  it("항목이 하나뿐이면 어느 쪽으로도 못 간다", () => {
+    expect(toIndexForStep([7], 7, -1)).toBeNull();
+    expect(toIndexForStep([7], 7, 1)).toBeNull();
+  });
+
+  // 버튼과 끌기는 같은 onReorder 경로를 탄다. 그 경로의 끝인
+  // placementForDrop에 넣었을 때 정말 한 칸만 움직이는지 본다.
+  it("placementForDrop과 이으면 정확히 한 칸 움직인다", () => {
+    const step = (id: number, dir: -1 | 1) => {
+      const toIndex = toIndexForStep(
+        list.map((e) => e.id),
+        id,
+        dir,
+      );
+      if (toIndex === null) return null;
+      const placement = placementForDrop(list, id, toIndex);
+      return placement === null
+        ? null
+        : titles(reorderById(list, id, placement));
+    };
+
+    expect(step(1, 1)).toEqual(["B", "A", "C", "D"]);
+    expect(step(2, -1)).toEqual(["B", "A", "C", "D"]);
+    expect(step(3, 1)).toEqual(["A", "B", "D", "C"]);
+    expect(step(4, -1)).toEqual(["A", "B", "D", "C"]);
   });
 });
