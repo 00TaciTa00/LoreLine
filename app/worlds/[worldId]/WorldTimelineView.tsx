@@ -48,7 +48,7 @@ export function WorldTimelineView() {
   );
 
   // 공간별/인물별만 격자(세로축=시간, 가로축=공간·인물)로 그린다.
-  // 전체는 축 없는 카드 목록, 시간별은 기간으로 묶은 목록이다.
+  // 전체는 축 없는 카드 목록, 기간별은 기간으로 묶은 목록이다.
   const gridAxis =
     viewMode === "place" || viewMode === "character" ? viewMode : null;
 

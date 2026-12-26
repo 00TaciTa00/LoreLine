@@ -44,9 +44,7 @@ export type EntityListLabels = {
   title: string;
   /** 예: "+ 새 인물" */
   createButton: string;
-  /** 예: "인물 이름 검색" */
-  searchPlaceholder: string;
-  /** 검색 결과 안내에 쓰는 이름. 예: "인물" */
+  /** 검색칸의 낭독용 이름에 쓴다. 예: "인물" */
   itemLabel: string;
   /** 예: "아직 등록된 인물이 없습니다." */
   empty: string;
@@ -163,7 +161,6 @@ export function EntityListPage<T extends ListEntity>({
           <ListSearchBar
             value={search.query}
             onChange={search.setQuery}
-            placeholder={labels.searchPlaceholder}
             itemLabel={labels.itemLabel}
             isSearching={search.isSearching}
             resultCount={search.filtered.length}

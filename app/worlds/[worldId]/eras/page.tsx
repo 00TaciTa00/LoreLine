@@ -31,7 +31,6 @@ const ID_PREFIX: EntityIdPrefix = "era";
 const LIST_LABELS: EntityListLabels = {
   title: "시간",
   createButton: "+ 새 기간",
-  searchPlaceholder: "기간 이름 검색",
   itemLabel: "기간",
   empty: "아직 등록된 기간이 없습니다.",
   noMatch: "검색과 일치하는 기간이 없습니다.",
