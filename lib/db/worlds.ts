@@ -1,7 +1,8 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
 
+import type { WorldCounts } from "../api/types";
 import type { Db } from "./index";
-import { character, event, place, timeline, world } from "./schema";
+import { character, era, event, place, timeline, world } from "./schema";
 
 type WorldRow = typeof world.$inferSelect;
 
@@ -21,6 +22,57 @@ export async function isWorldAlive(db: Db, worldId: number): Promise<boolean> {
     .where(and(eq(world.id, worldId), isNull(world.deletedAt)));
 
   return found !== undefined;
+}
+
+/**
+ * 삭제되지 않은 세계관을 만든 순서대로, 각각 안에 든 사건·인물·공간·기간의
+ * 수와 함께 돌려준다. 지운 항목은 세지 않는다.
+ *
+ * 개수는 세계관마다 따로 묻지 않고 종류별로 한 번씩 묶어 센다. 세계관이
+ * 몇 개든 쿼리는 다섯 번이다. 한 쿼리에 상관 서브쿼리 네 개로 쓰지 않은
+ * 이유: Drizzle은 테이블 하나만 읽는 select에서 열 이름의 테이블 접두어를
+ * 빼는데, 그러면 서브쿼리 안의 `world.id`가 안쪽 테이블의 `id`로 읽힌다.
+ *
+ * 순서를 정해 두는 이유: 정하지 않으면 Postgres는 행이 저장된 자리 순으로
+ * 주는데, 행을 고치면 그 자리가 바뀐다. 이름을 고쳤다고 목록에서 자리가
+ * 바뀌면 안 된다.
+ */
+export async function listWorldsWithCounts(
+  db: Db,
+): Promise<(WorldRow & { counts: WorldCounts })[]> {
+  const worlds = await db
+    .select()
+    .from(world)
+    .where(isNull(world.deletedAt))
+    .orderBy(asc(world.id));
+
+  const countByWorld = async (
+    table: typeof event | typeof character | typeof place | typeof era,
+  ) => {
+    const rows = await db
+      .select({ worldId: table.worldId, total: count() })
+      .from(table)
+      .where(isNull(table.deletedAt))
+      .groupBy(table.worldId);
+
+    return new Map(rows.map((row) => [row.worldId, row.total]));
+  };
+
+  const events = await countByWorld(event);
+  const characters = await countByWorld(character);
+  const places = await countByWorld(place);
+  const eras = await countByWorld(era);
+
+  // 한 건도 없는 세계관은 묶어 센 결과에 행이 없다. 그때는 0이다.
+  return worlds.map((w) => ({
+    ...w,
+    counts: {
+      events: events.get(w.id) ?? 0,
+      characters: characters.get(w.id) ?? 0,
+      places: places.get(w.id) ?? 0,
+      eras: eras.get(w.id) ?? 0,
+    },
+  }));
 }
 
 /**

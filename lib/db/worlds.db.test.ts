@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "./index";
 import {
   character,
+  era,
   event,
   eventCharacter,
   eventPlace,
@@ -12,7 +13,7 @@ import {
   world,
 } from "./schema";
 import { createTestDb, resetTables } from "./test-db";
-import { isWorldAlive, softDeleteWorld } from "./worlds";
+import { isWorldAlive, listWorldsWithCounts, softDeleteWorld } from "./worlds";
 
 /**
  * 세계관 소프트 삭제가 하위 데이터까지 일관되게 정리하는지 검증한다.
@@ -212,6 +213,102 @@ describe("softDeleteWorld", () => {
     it("숫자가 아닌 id(NaN)는 DB를 타지 않고 false", async () => {
       // 라우트에서 Number("abc") = NaN이 넘어올 수 있다.
       expect(await isWorldAlive(db, Number("abc"))).toBe(false);
+    });
+  });
+
+  /**
+   * 세계관 목록의 카드가 "사건 10 · 인물 6"처럼 안에 든 것의 수를 보여 준다.
+   * 세계관마다 네 번씩 따로 물으면 목록 한 번에 요청이 스무 개가 되므로
+   * 목록을 줄 때 함께 센다.
+   */
+  describe("listWorldsWithCounts", () => {
+    it("세계관마다 사건·인물·공간·기간 수를 센다", async () => {
+      const a = await seedWorld("가");
+      const b = await seedWorld("나");
+      await db
+        .insert(character)
+        .values({ worldId: a.worldId, name: "둘째 인물" });
+      await db.insert(era).values([
+        { worldId: a.worldId, name: "기간 1" },
+        { worldId: a.worldId, name: "기간 2" },
+      ]);
+
+      expect(await listWorldsWithCounts(db)).toMatchObject([
+        {
+          id: a.worldId,
+          name: "가",
+          counts: { events: 1, characters: 2, places: 1, eras: 2 },
+        },
+        {
+          id: b.worldId,
+          name: "나",
+          counts: { events: 1, characters: 1, places: 1, eras: 0 },
+        },
+      ]);
+    });
+
+    it("지운 항목은 세지 않는다", async () => {
+      const { worldId, eventId, placeId, characterId } =
+        await seedWorld("일부 삭제");
+      const [e] = await db
+        .insert(era)
+        .values({ worldId, name: "지울 기간" })
+        .returning({ id: era.id });
+
+      const deletedAt = new Date();
+      await db.update(event).set({ deletedAt }).where(eq(event.id, eventId));
+      await db.update(place).set({ deletedAt }).where(eq(place.id, placeId));
+      await db
+        .update(character)
+        .set({ deletedAt })
+        .where(eq(character.id, characterId));
+      await db.update(era).set({ deletedAt }).where(eq(era.id, e.id));
+
+      const [listed] = await listWorldsWithCounts(db);
+      expect(listed.counts).toEqual({
+        events: 0,
+        characters: 0,
+        places: 0,
+        eras: 0,
+      });
+    });
+
+    it("아무것도 없는 세계관은 모두 0이다", async () => {
+      // 한 건도 없으면 묶어 세는 쿼리에 그 세계관의 행이 아예 없다.
+      // 그때 undefined가 아니라 0이 나와야 한다.
+      await db.insert(world).values({ name: "빈 세계관" });
+
+      const [listed] = await listWorldsWithCounts(db);
+      expect(listed.counts).toEqual({
+        events: 0,
+        characters: 0,
+        places: 0,
+        eras: 0,
+      });
+    });
+
+    it("지운 세계관은 목록에 없다", async () => {
+      const kept = await seedWorld("남는 세계관");
+      const removed = await seedWorld("지운 세계관");
+      await softDeleteWorld(db, removed.worldId);
+
+      const listed = await listWorldsWithCounts(db);
+      expect(listed.map((w) => w.id)).toEqual([kept.worldId]);
+    });
+
+    it("만든 순서대로 돌려주고, 고쳐도 순서가 바뀌지 않는다", async () => {
+      // 순서를 정하지 않으면 Postgres는 행이 저장된 자리 순으로 돌려주는데,
+      // 행을 고치면 그 자리가 바뀐다. 이름을 고쳤다고 카드가 자리를
+      // 옮기면 안 된다.
+      const first = await seedWorld("첫째");
+      const second = await seedWorld("둘째");
+      await db
+        .update(world)
+        .set({ name: "첫째 (고침)" })
+        .where(eq(world.id, first.worldId));
+
+      const listed = await listWorldsWithCounts(db);
+      expect(listed.map((w) => w.id)).toEqual([first.worldId, second.worldId]);
     });
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { EventCardList } from "@/components/timeline/EventCardList";
@@ -40,6 +40,20 @@ export function WorldTimelineView() {
   const reorderLane = viewMode === "place" ? reorderPlace : reorderCharacter;
 
   const [modalEvent, setModalEvent] = useState<EventItem | "new" | null>(null);
+
+  // 세계관 목록의 "첫 사건 추가"는 주소에 ?new=event를 붙여 보낸다. 그러면
+  // 새 사건 창을 연 채로 시작한다. 주소에서 읽기만 하고 상태로 옮겨 담지
+  // 않는다. 옮겨 담으려면 효과 안에서 상태를 바꿔야 해서 한 번 더 그린다.
+  const pathname = usePathname();
+  const newEventRequested = useSearchParams().get("new") === "event";
+  const shownModalEvent = modalEvent ?? (newEventRequested ? "new" : null);
+
+  function closeModal() {
+    setModalEvent(null);
+    // 창을 닫으면 주소에서도 뗀다. 남겨 두면 새로고침하거나 뒤로 올 때마다
+    // 창이 다시 열린다. history를 직접 고쳐도 Next 라우터가 따라온다.
+    if (newEventRequested) window.history.replaceState(null, "", pathname);
+  }
 
   // 격자에서 숨긴 열. 공간축과 인물축이 서로 독립적으로 기억되도록 나눠 둔다.
   const [hiddenPlaceIds, setHiddenPlaceIds] = useState<Set<string>>(new Set());
@@ -232,15 +246,15 @@ export function WorldTimelineView() {
         )}
       </div>
 
-      {modalEvent && (
+      {shownModalEvent && (
         <EventFormModal
           worldId={worldId}
-          event={modalEvent === "new" ? null : modalEvent}
+          event={shownModalEvent === "new" ? null : shownModalEvent}
           places={places ?? []}
           characters={characters ?? []}
           eras={eras ?? []}
           events={events ?? []}
-          onClose={() => setModalEvent(null)}
+          onClose={closeModal}
         />
       )}
     </div>
