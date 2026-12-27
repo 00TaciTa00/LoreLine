@@ -7,6 +7,7 @@ import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Modal } from "@/components/ui/Modal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { UpdatesLink } from "@/components/updates/UpdatesLink";
 import {
   RichTextEditor,
   isEmptyRichText,
@@ -38,7 +39,8 @@ export default function Home() {
         </p>
         {/* 좁은 화면에서는 검색 칸이 둘째 줄을 통째로 쓴다. */}
         <GlobalSearch className="order-last w-full sm:order-none sm:ml-6 sm:w-auto sm:max-w-[420px] sm:flex-[1_1_240px]" />
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2 sm:gap-4">
+          <UpdatesLink />
           <ThemeToggle />
         </div>
       </header>
