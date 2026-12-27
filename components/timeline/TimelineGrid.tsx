@@ -222,7 +222,7 @@ export function TimelineGrid({
         >
           {/* 좌상단 모서리: 가로·세로 양쪽으로 고정된다 */}
           <div className="sticky left-0 z-10 border-l-4 border-l-transparent border-r border-zinc-100 bg-background px-3 py-2 text-xs font-medium text-zinc-400 dark:border-zinc-800">
-            작중 시각
+            기간
           </div>
           {visibleLanes.map((lane, index) => (
             <div
