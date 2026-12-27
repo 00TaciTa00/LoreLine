@@ -231,6 +231,7 @@ app/
   page.tsx                          세계관 목록/생성 (홈)
   api/worlds/...                    Route Handler
   api/search/                       전체 검색 (GET /api/search?q=)
+  updates/page.tsx                  업데이트 노트
   worlds/[worldId]/
     layout.tsx                      세계관 틀 (사이드바, 좁은 화면은 하단 메뉴)
     page.tsx, WorldTimelineView.tsx 타임라인 시각화
@@ -244,9 +245,11 @@ lib/
   world-nav.ts 세계관 메뉴와 주소 (순수 함수)
   world-list.ts 세계관 목록의 합계와 빈 세계관 판단 (순수 함수)
   search.ts 전체 검색의 검색어 다듬기와 결과의 이동 주소 (순수 함수)
+  updates.ts 업데이트 노트의 내용. 새 버전을 낼 때 여기에 적는다
 components/
   world/    사이드바·하단 메뉴·세계관 전환
   search/   전체 검색 칸(홈)과 검색 화면(좁은 화면)
+  updates/  머리줄의 업데이트 노트 링크와 새 소식 표시
   entity-list/ 인물·공간 페이지의 목록과 상세, 인물·공간·기간 폼
   eras/     시간 페이지의 기간 카드와 비중 막대
   timeline/ CSS Grid 타임라인, 카드·기간·흐름 뷰, 뷰 토글, 레인 필터, 사건 폼
