@@ -242,7 +242,8 @@ lib/
   world-list.ts 세계관 목록의 합계와 빈 세계관 판단 (순수 함수)
 components/
   world/    사이드바·하단 메뉴·세계관 전환
-  entity-list/ 인물·공간·시간 목록 페이지의 공통 부분
+  entity-list/ 인물·공간 목록 페이지의 공통 부분, 인물·공간·기간 폼
+  eras/     시간 페이지의 기간 카드와 비중 막대
   timeline/ CSS Grid 타임라인, 카드·기간 뷰, 뷰 토글, 레인 필터, 사건 폼
   ui/       Modal, ColorPicker, RichTextEditor 등 공용 UI
 store/      Zustand 스토어 (타임라인 뷰 모드)
