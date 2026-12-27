@@ -1,4 +1,5 @@
 import type { EventItem } from "@/lib/api/types";
+import { DragHandle } from "@/components/ui/DragHandle";
 import { EntityChip } from "@/components/ui/EntityChip";
 
 /**
@@ -70,27 +71,6 @@ export function EventRowItem({
   );
 }
 
-/** 끌어서 옮길 수 있다는 표시(점 여섯 개). 넓은 화면에서만 보인다. */
-function DragHandle() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="14"
-      height="18"
-      viewBox="0 0 14 18"
-      fill="currentColor"
-      className="hidden text-zinc-400 [grid-area:handle] md:block dark:text-zinc-600"
-    >
-      <circle cx="4" cy="4" r="1.5" />
-      <circle cx="10" cy="4" r="1.5" />
-      <circle cx="4" cy="9" r="1.5" />
-      <circle cx="10" cy="9" r="1.5" />
-      <circle cx="4" cy="14" r="1.5" />
-      <circle cx="10" cy="14" r="1.5" />
-    </svg>
-  );
-}
-
 // 칸 배치. 좁은 화면: 제목과 시점이 한 줄, 그 아래 칩.
 // 넓은 화면: (손잡이) · 시점 · 제목과 칩.
 // Tailwind가 클래스를 찾을 수 있게 문자열을 잘라 붙이지 않고 통째로 둔다.
@@ -137,7 +117,10 @@ export function EventRow({
           : WIDE_LAYOUT
       }`}
     >
-      {draggable && <DragHandle />}
+      {/* 손잡이는 넓은 화면에서만 보인다. 좁은 화면은 ↑↓ 단추로 옮긴다. */}
+      {draggable && (
+        <DragHandle className="hidden [grid-area:handle] md:block" />
+      )}
 
       {/* 구획 제목이 기간을 말하므로 여기서는 시점 라벨만 적는다 */}
       <span className="text-xs text-zinc-600 [grid-area:time] md:text-[13px] dark:text-zinc-400">

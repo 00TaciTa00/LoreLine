@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 import type { Era, EventItem } from "@/lib/api/types";
 import {
   EraHeading,
@@ -43,11 +45,28 @@ export function EventEraGroups({
 }: EventEraGroupsProps) {
   const groups = buildEraGroups(events, eras);
 
+  // 시간 페이지의 "타임라인에서 보기"는 주소 끝에 #era-<id>를 붙여 보낸다.
+  // 그 구획이 보이게 스크롤한다. 스크롤되는 것이 문서가 아니라 이 안쪽
+  // 상자라서 직접 옮긴다.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("era-")) return;
+
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+    // 한 번 쓴 표시는 뗀다. 남겨 두면 보기를 바꿨다 돌아올 때마다 다시
+    // 그 구획으로 튄다.
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+  }, []);
+
   return (
     <div className="h-full overflow-y-auto px-4 pt-1 pb-24 md:px-8 md:pb-10">
       <div className="flex max-w-4xl flex-col gap-4 md:gap-[22px]">
         {groups.map((group) => (
-          <section key={group.id}>
+          <section key={group.id} id={`era-${group.id}`}>
             <EraHeading
               name={group.name}
               color={group.color}
