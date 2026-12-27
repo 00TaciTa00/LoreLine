@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EventCardList } from "@/components/timeline/EventCardList";
 import { EventEraGroups } from "@/components/timeline/EventEraGroups";
@@ -52,15 +52,36 @@ export function WorldTimelineView() {
   // 세계관 목록의 "첫 사건 추가"는 주소에 ?new=event를 붙여 보낸다. 그러면
   // 새 사건 패널을 연 채로 시작한다. 주소에서 읽기만 하고 상태로 옮겨 담지
   // 않는다. 옮겨 담으려면 효과 안에서 상태를 바꿔야 해서 한 번 더 그린다.
+  //
+  // 전체 검색에서 사건을 고르면 ?event=<id>를 붙여 보낸다. 그 사건의 패널을
+  // 연 채로 시작한다. 번호가 엉뚱하면(지운 사건, 다른 세계관의 사건) 목록에
+  // 없으므로 아래에서 닫힌 것으로 본다.
   const pathname = usePathname();
-  const newEventRequested = useSearchParams().get("new") === "event";
-  const selection = selectedEvent ?? (newEventRequested ? "new" : null);
+  const searchParams = useSearchParams();
+  const newEventRequested = searchParams.get("new") === "event";
+  const eventParam = searchParams.get("event");
+  const requestedEventId = eventParam === null ? null : Number(eventParam);
+  const selection =
+    selectedEvent ?? (newEventRequested ? "new" : requestedEventId);
   const editingEvent =
     typeof selection === "number"
       ? (events?.find((e) => e.id === selection) ?? null)
       : null;
   // 고르던 사건이 목록에서 사라졌으면(다른 곳에서 지웠을 때) 닫힌 것으로 본다.
   const isPanelOpen = selection === "new" || editingEvent !== null;
+
+  // 검색에서 사건을 골라 들어오면 그 행이 목록 어디에 있든 보이게 한다.
+  // 직접 누른 사건은 이미 눈앞에 있으니 주소로 들어온 경우만 옮긴다. 사건
+  // 목록이 도착해 패널이 열린 뒤에야 행에 표시(aria-current)가 붙는다.
+  const listColumn = useRef<HTMLDivElement>(null);
+  const arrivedEventId =
+    selectedEvent === null && editingEvent !== null ? editingEvent.id : null;
+  useEffect(() => {
+    if (arrivedEventId === null) return;
+    listColumn.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView({ block: "center" });
+  }, [arrivedEventId]);
 
   // 패널에서 고치던 내용이 있는지. 화면을 다시 그릴 일이 아니라 떠나려 할 때
   // 한 번 물어볼 때만 쓰므로 상태가 아니라 ref에 둔다.
@@ -95,7 +116,9 @@ export function WorldTimelineView() {
     setSelectedEvent(null);
     // 닫으면 주소에서도 뗀다. 남겨 두면 새로고침하거나 뒤로 올 때마다
     // 패널이 다시 열린다. history를 직접 고쳐도 Next 라우터가 따라온다.
-    if (newEventRequested) window.history.replaceState(null, "", pathname);
+    if (newEventRequested || eventParam !== null) {
+      window.history.replaceState(null, "", pathname);
+    }
 
     // 패널이 사라지면 포커스가 문서 맨 위로 떨어진다. 열었던 자리로 돌린다.
     const trigger = panelTrigger.current;
@@ -214,7 +237,10 @@ export function WorldTimelineView() {
     // 왼쪽에 머리줄과 목록, 오른쪽에 사건 편집 패널(열려 있을 때)
     <div className="flex flex-1 overflow-hidden">
       {/* relative: 좁은 화면의 "새 사건" 단추를 이 안의 오른쪽 아래에 띄운다. */}
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div
+        ref={listColumn}
+        className="relative flex min-w-0 flex-1 flex-col overflow-hidden"
+      >
         {/*
         컨트롤 바를 스크롤되는 그리드 위 레이어로 올린다. 그리드의 sticky
         머릿행이 z-20이라, 이 바 안의 LaneFilter 드롭다운이 같은 z-20이면

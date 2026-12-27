@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   EntityFormModal,
@@ -80,6 +80,23 @@ export default function ErasPage() {
   // 보인다. 둘 다 올 때까지 기다린다.
   const isLoading = erasLoading || eventsLoading;
   const ready = eras !== undefined && events !== undefined;
+
+  // 인물·공간 상세와 전체 검색은 주소 끝에 #era-<id>를 붙여 보낸다. 그 카드가
+  // 보이게 스크롤한다. 카드는 자료를 받은 뒤에야 생기고, 스크롤되는 것도
+  // 문서가 아니라 안쪽 상자라서 브라우저가 알아서 가 주지 않는다.
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("era-")) return;
+
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+    // 한 번 쓴 표시는 뗀다. 남겨 두면 새로고침할 때마다 다시 그 카드로 튄다.
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
+  }, [ready]);
 
   const summary = summarizeEras(events ?? [], eras ?? []);
   const summaryOf = new Map(summary.eras.map((s) => [s.era.id, s]));

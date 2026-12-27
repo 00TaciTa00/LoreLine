@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { SearchButton } from "@/components/search/GlobalSearch";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useCharacters } from "@/lib/query/characters";
 import { useEras } from "@/lib/query/eras";
@@ -255,6 +256,7 @@ export function WorldTopBar({ worldId }: { worldId: number }) {
   return (
     <header className="relative z-40 flex items-center gap-2 pb-1.5 pl-4 pr-2 pt-2.5 md:hidden">
       <WorldSwitcher worldId={worldId} variant="title" />
+      <SearchButton />
       <ThemeToggle />
     </header>
   );
