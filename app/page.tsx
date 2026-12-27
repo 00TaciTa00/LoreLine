@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { FieldLabel } from "@/components/ui/FieldLabel";
 import { Modal } from "@/components/ui/Modal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
@@ -30,10 +31,13 @@ export default function Home() {
 
   return (
     <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-zinc-950">
-      <header className="flex items-center gap-4 border-b border-zinc-200 bg-white px-4 py-4 sm:px-10 dark:border-zinc-800 dark:bg-zinc-900/40">
+      {/* 결과 목록이 아래 본문 위로 펼쳐지므로 머리줄을 한 층 올려 둔다. */}
+      <header className="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-zinc-200 bg-white px-4 py-4 sm:px-10 dark:border-zinc-800 dark:bg-zinc-900/40">
         <p className="text-xl font-bold text-zinc-900 dark:text-zinc-50">
           Loreline
         </p>
+        {/* 좁은 화면에서는 검색 칸이 둘째 줄을 통째로 쓴다. */}
+        <GlobalSearch className="order-last w-full sm:order-none sm:ml-6 sm:w-auto sm:max-w-[420px] sm:flex-[1_1_240px]" />
         <div className="ml-auto">
           <ThemeToggle />
         </div>
