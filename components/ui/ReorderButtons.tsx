@@ -111,7 +111,15 @@ export function ReorderButtons({
  */
 export function ReorderAnnouncer({ message }: { message: string }) {
   return (
-    <p role="status" className="sr-only">
+    <p
+      role="status"
+      className="sr-only"
+      // sr-only는 position:absolute라, 위치가 잡힌 조상이 없으면 스크롤 상자를
+      // 빠져나가 문서 기준으로 놓인다. 긴 목록 끝에 두면 그만큼 문서가
+      // 길어져 페이지 전체가 스크롤되고, 고정해 둔 머릿행과 하단 메뉴가
+      // 밀려 올라간다. 화면에 붙여(fixed) 어디에 두든 자리를 차지하지 않게 한다.
+      style={{ position: "fixed", top: 0, left: 0 }}
+    >
       {message}
     </p>
   );

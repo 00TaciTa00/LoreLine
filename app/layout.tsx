@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 
 import { Providers } from "./providers";
@@ -15,6 +15,18 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+/**
+ * 본문 글꼴. 화면 글자가 거의 다 한글이라 한글 글꼴을 기본으로 둔다.
+ *
+ * 한글 글꼴은 글자가 많아 Google이 100여 조각으로 나눠 주고, 브라우저는
+ * 화면에 나온 글자가 든 조각만 받는다. subsets에는 미리 받아 둘 조각만
+ * 적는데 한글 조각은 이름이 없어 고를 수 없으므로 라틴만 적는다.
+ */
+const notoSansKr = Noto_Sans_KR({
+  variable: "--font-noto-sans-kr",
+  subsets: ["latin"],
+});
+
 export const metadata: Metadata = {
   title: "Loreline",
   description: "소설 집필을 돕는 서사 타임라인 관리 도구",
@@ -24,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="ko"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${notoSansKr.variable} ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
       // 아래 스크립트가 하이드레이션 전에 .dark를 붙이므로 서버가 그린
       // className과 달라진다. 의도한 차이라 이 요소에 한해 경고를 끈다.
       suppressHydrationWarning
