@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 
 import { EventCardList } from "@/components/timeline/EventCardList";
 import { EventEraGroups } from "@/components/timeline/EventEraGroups";
+import { EventFlow } from "@/components/timeline/EventFlow";
 import {
   DISCARD_CONFIRM,
   EventEditPanel,
@@ -295,6 +296,20 @@ export function WorldTimelineView() {
               아직 등록된 사건이 없습니다. 공간·인물을 먼저 만든 뒤 사건을
               추가해보세요.
             </p>
+          ) : viewMode === "flow" ? (
+            // 인물을 아직 못 받았는데 그리면 "인물이 없습니다"가 잠깐 보인다.
+            characters === undefined ? (
+              <p className="px-4 py-2 text-sm text-zinc-500 md:px-8">
+                불러오는 중...
+              </p>
+            ) : (
+              <EventFlow
+                events={events ?? []}
+                characters={characters}
+                onSelectEvent={openPanel}
+                selectedEventId={editingEvent?.id ?? null}
+              />
+            )
           ) : viewMode === "era" ? (
             <EventEraGroups
               events={events ?? []}
