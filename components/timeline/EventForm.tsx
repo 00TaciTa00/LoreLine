@@ -445,7 +445,7 @@ function EventForm({
           options={places}
           selectedIds={placeIds}
           onChange={setPlaceIds}
-          hrefOf={(id) => `/worlds/${worldId}/places#place-${id}`}
+          hrefOf={(id) => `/worlds/${worldId}/places?id=${id}`}
           emptyHint="등록된 공간이 없습니다. 먼저 공간을 만드세요."
           placeholder="공간 검색"
         />
@@ -457,7 +457,7 @@ function EventForm({
           options={characters}
           selectedIds={characterIds}
           onChange={setCharacterIds}
-          hrefOf={(id) => `/worlds/${worldId}/characters#character-${id}`}
+          hrefOf={(id) => `/worlds/${worldId}/characters?id=${id}`}
           emptyHint="등록된 인물이 없습니다. 먼저 인물을 만드세요."
           placeholder="인물 검색"
         />

@@ -8,15 +8,11 @@ import {
 } from "@/components/entity-list/EntityFormModal";
 import {
   EntityListPage,
-  type EntityEventsProps,
   type EntityFormProps,
-  type EntityIdPrefix,
   type EntityListLabels,
 } from "@/components/entity-list/EntityListPage";
-import { RelatedEventList } from "@/components/entity-list/RelatedEventList";
 import type { Character } from "@/lib/api/types";
 import {
-  useCharacter,
   useCharacters,
   useCreateCharacter,
   useDeleteCharacter,
@@ -24,15 +20,16 @@ import {
   useUpdateCharacter,
 } from "@/lib/query/characters";
 
-const ID_PREFIX: EntityIdPrefix = "character";
-
 const LIST_LABELS: EntityListLabels = {
   title: "인물",
   createButton: "+ 새 인물",
   itemLabel: "인물",
   empty: "아직 등록된 인물이 없습니다.",
   noMatch: "검색과 일치하는 인물이 없습니다.",
-  eventsButton: "등장 사건",
+  eventsHeading: "등장 사건",
+  eventsEmpty: "이 인물이 등장하는 사건이 없습니다.",
+  charactersHeading: "함께 등장한 인물",
+  otherHeading: "머문 공간",
 };
 
 const FORM_LABELS: EntityFormLabels = {
@@ -53,7 +50,7 @@ export default function CharactersPage() {
   return (
     <EntityListPage
       worldId={worldId}
-      idPrefix={ID_PREFIX}
+      kind="character"
       labels={LIST_LABELS}
       items={characters}
       isLoading={isLoading}
@@ -63,27 +60,7 @@ export default function CharactersPage() {
         isPending: reorderCharacter.isPending,
         isError: reorderCharacter.isError,
       }}
-      Events={CharacterEvents}
       FormModal={CharacterFormModal}
-    />
-  );
-}
-
-function CharacterEvents({
-  worldId,
-  entityId,
-  onSelectEvent,
-  allEvents,
-}: EntityEventsProps) {
-  const { data, isLoading } = useCharacter(worldId, entityId);
-
-  return (
-    <RelatedEventList
-      events={data?.events}
-      isLoading={isLoading}
-      emptyText="이 인물이 등장하는 사건이 없습니다."
-      onSelectEvent={onSelectEvent}
-      allEvents={allEvents}
     />
   );
 }
@@ -100,7 +77,7 @@ function CharacterFormModal({
 
   return (
     <EntityFormModal
-      idPrefix={ID_PREFIX}
+      idPrefix="character"
       labels={FORM_LABELS}
       entity={entity}
       existingCount={existingCount}
