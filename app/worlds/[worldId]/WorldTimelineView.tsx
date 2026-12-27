@@ -158,53 +158,84 @@ export function WorldTimelineView() {
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    // relative: 좁은 화면의 "새 사건" 단추를 이 안의 오른쪽 아래에 띄운다.
+    <div className="relative flex flex-1 flex-col overflow-hidden">
       {/*
         컨트롤 바를 스크롤되는 그리드 위 레이어로 올린다. 그리드의 sticky
         머릿행이 z-20이라, 이 바 안의 LaneFilter 드롭다운이 같은 z-20이면
         DOM 순서상 뒤에 오는 머릿행에 가려진다(#24). 바 전체를 z-30 스태킹
         컨텍스트로 두면 드롭다운이 머릿행 위에 그려진다. (모달은 z-50이라 무관)
       */}
-      <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2 dark:border-zinc-800 sm:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <ViewToggle value={viewMode} onChange={setViewMode} />
-          {gridAxis && (
-            <LaneFilter
-              lanes={lanes}
-              counts={laneEventCounts(events ?? [], lanes, gridAxis)}
-              hiddenLaneIds={hiddenLaneIds}
-              onToggle={toggleLane}
-              onShowAll={() => setHiddenLaneIds(new Set())}
-              onHideAll={() =>
-                setHiddenLaneIds(new Set(lanes.map((l) => l.id)))
-              }
-              label={gridAxis === "place" ? "공간" : "인물"}
-            />
-          )}
-          {/*
-            머릿행의 title은 마우스를 올려야 보여 터치에서는 전달되지 않는다.
-            왜 옮기기 버튼이 흐려졌는지 글로 남긴다.
-          */}
-          {gridAxis && hiddenLaneIds.size > 0 && (
-            <p className="text-xs text-zinc-500">
-              숨긴 열이 있어 열 순서를 바꿀 수 없습니다.
-            </p>
-          )}
-        </div>
+      <div className="relative z-30 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-2.5 md:px-8 md:pt-6 md:pb-5">
+        {/*
+          좁은 화면에서는 윗줄의 세계관 이름과 하단 메뉴가 어디인지 말해 주므로
+          제목을 그리지 않는다. 화면 낭독기에는 남긴다.
+        */}
+        <h1 className="sr-only text-2xl font-bold text-zinc-900 md:not-sr-only md:mr-2 dark:text-zinc-50">
+          타임라인
+        </h1>
+        <ViewToggle value={viewMode} onChange={setViewMode} />
+        {gridAxis && (
+          <LaneFilter
+            lanes={lanes}
+            counts={laneEventCounts(events ?? [], lanes, gridAxis)}
+            hiddenLaneIds={hiddenLaneIds}
+            onToggle={toggleLane}
+            onShowAll={() => setHiddenLaneIds(new Set())}
+            onHideAll={() => setHiddenLaneIds(new Set(lanes.map((l) => l.id)))}
+            label={gridAxis === "place" ? "공간" : "인물"}
+          />
+        )}
+        {/*
+          머릿행의 title은 마우스를 올려야 보여 터치에서는 전달되지 않는다.
+          왜 옮기기 버튼이 흐려졌는지 글로 남긴다.
+        */}
+        {gridAxis && hiddenLaneIds.size > 0 && (
+          <p className="text-xs text-zinc-500">
+            숨긴 열이 있어 열 순서를 바꿀 수 없습니다.
+          </p>
+        )}
         <button
           type="button"
           onClick={() => setModalEvent("new")}
-          className="rounded bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-50 dark:text-zinc-900"
+          className="ml-auto hidden h-10 items-center rounded-lg bg-zinc-900 px-4 text-sm font-bold text-white hover:bg-zinc-700 md:inline-flex dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
           + 새 사건
         </button>
       </div>
 
+      {/*
+        좁은 화면의 "새 사건". 윗줄은 보기 전환이 다 차지하므로 엄지가 닿는
+        오른쪽 아래에 띄운다. 격자의 고정 머릿행(z-20)보다 위, 모달(z-50)보다
+        아래다. 넓은 화면에서는 위의 단추가 대신한다.
+      */}
+      <button
+        type="button"
+        onClick={() => setModalEvent("new")}
+        aria-label="새 사건"
+        className="absolute right-4 bottom-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-zinc-900 text-white shadow-lg shadow-black/25 md:hidden dark:bg-zinc-50 dark:text-zinc-900"
+      >
+        <svg
+          aria-hidden="true"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
+
       <div className="flex-1 overflow-hidden">
         {eventsLoading ? (
-          <p className="p-6 text-sm text-zinc-500">불러오는 중...</p>
+          <p className="px-4 py-2 text-sm text-zinc-500 md:px-8">
+            불러오는 중...
+          </p>
         ) : events?.length === 0 ? (
-          <p className="p-6 text-sm text-zinc-500">
+          <p className="px-4 py-2 text-sm text-zinc-500 md:px-8">
             아직 등록된 사건이 없습니다. 공간·인물을 먼저 만든 뒤 사건을
             추가해보세요.
           </p>
