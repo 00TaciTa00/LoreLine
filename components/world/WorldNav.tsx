@@ -111,6 +111,9 @@ function WorldSwitcher({
       className={variant === "title" ? "relative min-w-0 flex-1" : "relative"}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
+          // 이 Esc는 목록을 닫는 데 썼다. 열려 있는 사건 편집 패널까지
+          // 닫히지 않게 표시를 남긴다.
+          e.preventDefault();
           setOpen(false);
           // 닫힌 목록 안에 있던 포커스가 사라지지 않게 단추로 돌려놓는다.
           buttonRef.current?.focus();

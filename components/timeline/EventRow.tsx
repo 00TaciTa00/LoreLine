@@ -51,12 +51,21 @@ export function EventRowList({ children }: { children: React.ReactNode }) {
  */
 export function EventRowItem({
   className = "",
+  selected = false,
   ...props
-}: React.ComponentProps<"li">) {
+}: React.ComponentProps<"li"> & {
+  /**
+   * 지금 옆 패널에서 고치고 있는 사건인지. 바탕색을 행 버튼이 아니라 여기에
+   * 칠한다. 옆에 붙는 옮기기 버튼 자리까지 한 줄로 칠해져야 해서다.
+   */
+  selected?: boolean;
+}) {
   return (
     <li
       {...props}
-      className={`overflow-hidden rounded-xl border border-zinc-200 md:rounded-none md:border-x-0 md:border-t-0 md:border-zinc-100 md:last:border-b-0 dark:border-zinc-800 dark:md:border-zinc-800/60 ${className}`}
+      className={`overflow-hidden rounded-xl border border-zinc-200 md:rounded-none md:border-x-0 md:border-t-0 md:border-zinc-100 md:last:border-b-0 dark:border-zinc-800 dark:md:border-zinc-800/60 ${
+        selected ? "bg-zinc-100 dark:bg-zinc-800" : ""
+      } ${className}`}
     />
   );
 }
@@ -102,11 +111,14 @@ export function EventRow({
   event,
   onSelect,
   draggable = false,
+  selected = false,
 }: {
   event: EventItem;
   onSelect: () => void;
   /** 끌어서 옮길 수 있는 목록이면 손잡이를 보이고 커서를 바꾼다 */
   draggable?: boolean;
+  /** 지금 옆 패널에서 고치고 있는 사건인지 */
+  selected?: boolean;
 }) {
   const hasChips = event.places.length > 0 || event.characters.length > 0;
 
@@ -114,7 +126,12 @@ export function EventRow({
     <button
       type="button"
       onClick={onSelect}
-      className={`grid w-full min-w-0 flex-1 px-3.5 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900 ${NARROW_LAYOUT} ${
+      // 고른 행은 바탕색(EventRowItem이 칠한다)으로만 달라 보인다.
+      // 화면 낭독기에는 따로 알린다.
+      aria-current={selected ? "true" : undefined}
+      className={`grid w-full min-w-0 flex-1 px-3.5 py-3 text-left ${
+        selected ? "" : "hover:bg-zinc-50 dark:hover:bg-zinc-900"
+      } ${NARROW_LAYOUT} ${
         draggable
           ? `${WIDE_LAYOUT_WITH_HANDLE} md:cursor-grab md:active:cursor-grabbing`
           : WIDE_LAYOUT

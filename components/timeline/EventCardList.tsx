@@ -18,6 +18,8 @@ type EventCardListProps = {
   /** 작중 시간순(sort_key)으로 정렬된 사건들 */
   events: EventItem[];
   onSelectEvent: (eventId: number) => void;
+  /** 옆 패널에서 고치고 있는 사건. 그 행을 표시한다. */
+  selectedEventId: number | null;
   /** 드래그로 순서를 바꿨을 때. 제자리면 호출되지 않는다. */
   onReorder: (eventId: number, toIndex: number) => void;
   /** 앞선 순서 변경을 저장하는 중. 그동안 옮기기 버튼이 잠긴다. */
@@ -41,6 +43,7 @@ type EventCardListProps = {
 export function EventCardList({
   events,
   onSelectEvent,
+  selectedEventId,
   onReorder,
   isReordering,
   reorderFailed,
@@ -80,6 +83,7 @@ export function EventCardList({
                   <EventRowItem
                     key={event.id}
                     {...drag.itemProps(event.id, index)}
+                    selected={event.id === selectedEventId}
                     className={drag.draggingId === event.id ? "opacity-40" : ""}
                   >
                     {/* 이 행 바로 앞에 놓인다는 표시 */}
@@ -93,6 +97,7 @@ export function EventCardList({
                       <EventRow
                         event={event}
                         onSelect={() => onSelectEvent(event.id)}
+                        selected={event.id === selectedEventId}
                         draggable
                       />
                       <ReorderButtons

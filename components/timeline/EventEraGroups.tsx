@@ -15,6 +15,8 @@ type EventEraGroupsProps = {
   /** 시간 탭 순서대로 정렬된 기간들 */
   eras: Era[];
   onSelectEvent: (eventId: number) => void;
+  /** 옆 패널에서 고치고 있는 사건. 그 행을 표시한다. */
+  selectedEventId: number | null;
 };
 
 /**
@@ -37,6 +39,7 @@ export function EventEraGroups({
   events,
   eras,
   onSelectEvent,
+  selectedEventId,
 }: EventEraGroupsProps) {
   const groups = buildEraGroups(events, eras);
 
@@ -59,10 +62,14 @@ export function EventEraGroups({
               <EventRowList>
                 {group.times.flatMap((time) =>
                   time.events.map((event) => (
-                    <EventRowItem key={event.id}>
+                    <EventRowItem
+                      key={event.id}
+                      selected={event.id === selectedEventId}
+                    >
                       <EventRow
                         event={event}
                         onSelect={() => onSelectEvent(event.id)}
+                        selected={event.id === selectedEventId}
                       />
                     </EventRowItem>
                   )),

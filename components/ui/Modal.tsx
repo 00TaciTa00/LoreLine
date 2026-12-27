@@ -11,7 +11,8 @@ type ModalProps = {
 export function Modal({ title, onClose, children }: ModalProps) {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      // 안쪽(다중 선택의 검색칸)이 이미 쓴 Esc는 넘긴다.
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
