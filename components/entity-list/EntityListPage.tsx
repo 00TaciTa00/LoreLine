@@ -2,7 +2,7 @@
 
 import { useState, type ComponentType } from "react";
 
-import { EventFormModal } from "@/components/timeline/EventFormModal";
+import { EventFormModal } from "@/components/timeline/EventForm";
 import { ListSearchBar } from "@/components/ui/ListSearchBar";
 import {
   ReorderAnnouncer,

@@ -35,11 +35,17 @@ export function FieldLabel({
           *
         </span>
       )}
-      {hint && <span className="ml-1.5 text-xs text-zinc-400">{hint}</span>}
+      {hint && (
+        <span className="ml-1.5 font-normal text-zinc-500 dark:text-zinc-400">
+          {hint}
+        </span>
+      )}
     </>
   );
 
-  const className = "mb-1.5 block text-sm text-zinc-600 dark:text-zinc-400";
+  // 작고 굵게 둔다. 입력칸의 글자보다 작아야 값이 먼저 눈에 들어온다.
+  const className =
+    "mb-1.5 block text-xs font-bold text-zinc-600 dark:text-zinc-400";
 
   if (htmlFor) {
     return (
