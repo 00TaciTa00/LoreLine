@@ -14,23 +14,39 @@ type ViewToggleProps = {
   onChange: (mode: TimelineViewMode) => void;
 };
 
+/**
+ * 타임라인을 어떤 모양으로 볼지 고르는 칸 나눔 단추.
+ *
+ * 좁은 화면에서는 화면 폭을 채우고 칸마다 높이를 키워(38px) 엄지로 누르기
+ * 쉽게 한다. 넓은 화면에서는 글자 폭만큼만 차지한다.
+ */
 export function ViewToggle({ value, onChange }: ViewToggleProps) {
   return (
-    <div className="inline-flex rounded-full border border-zinc-200 p-0.5 dark:border-zinc-800">
-      {OPTIONS.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => onChange(opt.value)}
-          className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-            value === opt.value
-              ? "bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-900"
-              : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div
+      role="group"
+      aria-label="보기 방식"
+      className="flex w-full rounded-lg bg-zinc-100 p-[3px] md:w-auto dark:bg-zinc-800"
+    >
+      {OPTIONS.map((opt) => {
+        const isActive = value === opt.value;
+
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            // 고른 칸은 색과 굵기로만 달라 보인다. 화면 낭독기에는 눌림 상태로 알린다.
+            aria-pressed={isActive}
+            className={`h-[38px] flex-1 rounded-md px-3.5 text-[13px] md:h-auto md:flex-none md:py-[7px] ${
+              isActive
+                ? "bg-white font-bold text-zinc-900 shadow-sm dark:bg-zinc-950 dark:text-zinc-50"
+                : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

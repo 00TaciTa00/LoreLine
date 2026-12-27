@@ -1,14 +1,18 @@
 "use client";
 
 import type { EventItem } from "@/lib/api/types";
-import { EntityChip } from "@/components/ui/EntityChip";
+import {
+  EraHeading,
+  EventRow,
+  EventRowItem,
+  EventRowList,
+} from "@/components/timeline/EventRow";
 import {
   ReorderAnnouncer,
   ReorderButtons,
 } from "@/components/ui/ReorderButtons";
-import { richTextToPlainText } from "@/components/ui/RichTextEditor";
 import { useDragReorder } from "@/lib/hooks/useDragReorder";
-import { formatDisplayTime } from "@/lib/timeline/display-time";
+import { buildEraRuns } from "@/lib/timeline/era-runs";
 
 type EventCardListProps = {
   /** 작중 시간순(sort_key)으로 정렬된 사건들 */
@@ -24,11 +28,15 @@ type EventCardListProps = {
 
 /**
  * "전체" 탭의 표시 형식. 축(공간/인물)으로 나누지 않고 모든 사건을
- * 작중 시간순 카드 목록으로 늘어놓는다.
+ * 작중 시간순으로 늘어놓는다. 기간이 바뀌는 자리마다 제목을 끼워 넣을 뿐
+ * 순서는 건드리지 않는다(buildEraRuns).
  *
- * 카드를 끌어 순서를 바꿀 수 있다. HTML5 드래그는 터치와 키보드로는 쓸 수
- * 없으므로 카드 옆에 한 칸씩 옮기는 버튼을 둔다. 멀리 옮길 때는 사건 수정
+ * 행을 끌어 순서를 바꿀 수 있다. HTML5 드래그는 터치와 키보드로는 쓸 수
+ * 없으므로 행 옆에 한 칸씩 옮기는 버튼을 둔다. 멀리 옮길 때는 사건 수정
  * 팝업의 "작중 순서" 선택이 더 빠르다.
+ *
+ * 구획이 나뉘어 있어도 끌기는 목록 전체가 한 줄인 것처럼 동작한다. 그래서
+ * 자리는 구획 안의 순번이 아니라 전체 목록 기준으로 센다.
  */
 export function EventCardList({
   events,
@@ -47,88 +55,69 @@ export function EventCardList({
     },
   );
 
+  const runs = buildEraRuns(events);
+
   return (
-    <div className="h-full overflow-y-auto px-4 py-4 sm:px-6">
-      <ul
-        className="mx-auto flex max-w-3xl flex-col gap-2"
+    // 좁은 화면에서는 아래에 떠 있는 "새 사건" 단추가 마지막 카드를 가리지
+    // 않도록 아래를 넉넉히 비운다.
+    <div className="h-full overflow-y-auto px-4 pt-1 pb-24 md:px-8 md:pb-10">
+      <div
+        className="flex max-w-4xl flex-col gap-4 md:gap-[22px]"
         {...drag.containerProps}
       >
-        {events.map((event, index) => {
-          const preview = event.description
-            ? richTextToPlainText(event.description)
-            : "";
-          const isDragging = drag.draggingId === event.id;
+        {runs.map((run) => (
+          <section key={run.key}>
+            <EraHeading
+              name={run.name}
+              color={run.color}
+              count={run.events.length}
+            />
+            <EventRowList>
+              {run.events.map((event, indexInRun) => {
+                const index = run.startIndex + indexInRun;
 
-          return (
-            <li
-              key={event.id}
-              {...drag.itemProps(event.id, index)}
-              className={isDragging ? "opacity-40" : ""}
-            >
-              {/* 이 카드 바로 앞에 놓인다는 표시 */}
-              {drag.showLineAt(index) && (
-                <div className="mb-1 h-0.5 rounded bg-zinc-900 dark:bg-zinc-50" />
-              )}
+                return (
+                  <EventRowItem
+                    key={event.id}
+                    {...drag.itemProps(event.id, index)}
+                    className={drag.draggingId === event.id ? "opacity-40" : ""}
+                  >
+                    {/* 이 행 바로 앞에 놓인다는 표시 */}
+                    {drag.showLineAt(index) && <InsertLine />}
 
-              {/*
-                카드 전체가 버튼이라 옮기기 버튼을 안에 넣을 수 없다(버튼 중첩).
-                옆에 형제로 둔다.
-              */}
-              <div className="flex items-stretch gap-1">
-                <button
-                  type="button"
-                  onClick={() => onSelectEvent(event.id)}
-                  className="min-w-0 flex-1 cursor-grab rounded-lg border border-zinc-200 border-l-4 px-4 py-3 text-left transition-colors hover:border-zinc-400 hover:bg-zinc-50 active:cursor-grabbing dark:border-zinc-800 dark:hover:border-zinc-600 dark:hover:bg-zinc-900"
-                  style={{ borderLeftColor: event.era?.color ?? "transparent" }}
-                >
-                  <p className="text-xs text-zinc-500">
-                    {formatDisplayTime(event)}
-                  </p>
-                  <p className="mt-0.5 font-medium text-zinc-900 dark:text-zinc-50">
-                    {event.title}
-                  </p>
-
-                  {preview && (
-                    <p className="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">
-                      {preview}
-                    </p>
-                  )}
-
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {event.places.map((p) => (
-                      <EntityChip
-                        key={`place-${p.id}`}
-                        name={p.name}
-                        color={p.color}
+                    {/*
+                      행 전체가 버튼이라 옮기기 버튼을 안에 넣을 수 없다(버튼 중첩).
+                      옆에 형제로 둔다.
+                    */}
+                    <div className="flex items-stretch">
+                      <EventRow
+                        event={event}
+                        onSelect={() => onSelectEvent(event.id)}
+                        draggable
                       />
-                    ))}
-                    {event.characters.map((c) => (
-                      <EntityChip
-                        key={`character-${c.id}`}
-                        name={c.name}
-                        color={c.color}
+                      <ReorderButtons
+                        drag={drag}
+                        id={event.id}
+                        label={event.title}
+                        layout="column"
                       />
-                    ))}
-                  </div>
-                </button>
-                <ReorderButtons
-                  drag={drag}
-                  id={event.id}
-                  label={event.title}
-                  layout="column"
-                />
-              </div>
+                    </div>
 
-              {/* 마지막 카드 뒤에 놓는 경우 (틈 번호가 목록 길이와 같을 때) */}
-              {index === events.length - 1 &&
-                drag.showLineAt(events.length) && (
-                  <div className="mt-1 h-0.5 rounded bg-zinc-900 dark:bg-zinc-50" />
-                )}
-            </li>
-          );
-        })}
-      </ul>
+                    {/* 마지막 행 뒤에 놓는 경우 (틈 번호가 목록 길이와 같을 때) */}
+                    {index === events.length - 1 &&
+                      drag.showLineAt(events.length) && <InsertLine />}
+                  </EventRowItem>
+                );
+              })}
+            </EventRowList>
+          </section>
+        ))}
+      </div>
       <ReorderAnnouncer message={drag.announcement} />
     </div>
   );
+}
+
+function InsertLine() {
+  return <div className="h-0.5 bg-zinc-900 dark:bg-zinc-50" />;
 }

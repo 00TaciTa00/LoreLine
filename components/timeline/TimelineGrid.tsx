@@ -777,13 +777,19 @@ function EventCard({
 
         {related.length > 0 && (
           <div className="mt-1 flex flex-wrap items-center gap-1">
-            {shown.map((entity) => (
-              <EntityChip
-                key={entity.id}
-                name={entity.name}
-                color={entity.color}
-              />
-            ))}
+            {/* 공간별 격자의 카드에는 인물이, 인물별 격자에는 공간이 딸린다 */}
+            {shown.map((entity) =>
+              axis === "place" ? (
+                <EntityChip
+                  key={entity.id}
+                  kind="character"
+                  name={entity.name}
+                  color={entity.color}
+                />
+              ) : (
+                <EntityChip key={entity.id} kind="place" name={entity.name} />
+              ),
+            )}
 
             {/*
               접힌 개수가 0이면 버튼을 아예 두지 않는다. 펼쳐 둔 사이에 딸린
