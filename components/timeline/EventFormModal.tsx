@@ -134,7 +134,7 @@ export function EventFormModal({
   return (
     <Modal title={event ? "사건 수정" : "새 사건"} onClose={onClose}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        {/* 작중 순서와 작중 시각은 서로 짝이라 붙여 둔다 */}
+        {/* 작중 순서와 기간은 서로 짝이라 붙여 둔다 */}
         <div>
           <FieldLabel htmlFor="event-placement">작중 순서</FieldLabel>
           <select
@@ -153,7 +153,7 @@ export function EventFormModal({
             ))}
           </select>
           <p className="mt-1 text-xs text-zinc-500">
-            작중 시각 라벨과 별개로, 연표에 놓이는 순서를 정합니다.
+            기간 라벨과 별개로, 연표에 놓이는 순서를 정합니다.
           </p>
         </div>
 
@@ -163,7 +163,7 @@ export function EventFormModal({
             한쪽에 붙일 수 없어 묶음 이름에 붙이고, 아래 안내로 상위 기간이
             선택임을 밝힌다.
           */}
-          <FieldLabel required>작중 시각</FieldLabel>
+          <FieldLabel required>기간</FieldLabel>
           <div className="flex items-center gap-2">
             <select
               value={eraId}
