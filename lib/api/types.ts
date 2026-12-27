@@ -7,6 +7,17 @@ export type World = {
   deletedAt: string | null;
 };
 
+/** 세계관 안에 든 것의 수. 지운 항목은 세지 않는다. */
+export type WorldCounts = {
+  events: number;
+  characters: number;
+  places: number;
+  eras: number;
+};
+
+/** 세계관 목록(`GET /api/worlds`)의 한 줄. 단건 조회에는 개수가 없다. */
+export type WorldListItem = World & { counts: WorldCounts };
+
 export type Era = {
   id: number;
   worldId: number;

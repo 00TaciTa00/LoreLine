@@ -17,7 +17,7 @@ import {
   setRouteDb,
 } from "@/lib/api/route-test";
 import type { Db } from "@/lib/db";
-import { timeline, world } from "@/lib/db/schema";
+import { place, timeline, world } from "@/lib/db/schema";
 import { createTestDb, resetTables } from "@/lib/db/test-db";
 
 vi.mock("@/lib/db", async (importOriginal) => {
@@ -111,6 +111,26 @@ describe("/api/worlds", () => {
 
       expect(names).toContain(kept.name);
       expect(names).not.toContain(removed.name);
+    });
+
+    it("세계관마다 안에 든 것의 수를 함께 준다", async () => {
+      const [created] = await db
+        .insert(world)
+        .values({ name: "개수 확인" })
+        .returning();
+      await db.insert(place).values([
+        { worldId: created.id, name: "공간 1" },
+        { worldId: created.id, name: "공간 2" },
+      ]);
+
+      const { body } = await readJson(await GET());
+
+      expect(body.worlds).toMatchObject([
+        {
+          id: created.id,
+          counts: { events: 0, characters: 0, places: 2, eras: 0 },
+        },
+      ]);
     });
   });
 

@@ -1,15 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isNull } from "drizzle-orm";
 
 import { invalidBody, readJsonBody } from "@/lib/api/request";
 import { timeline, withDb, world } from "@/lib/db";
 import { DEFAULT_TIMELINE_NAME } from "@/lib/db/timelines";
+import { listWorldsWithCounts } from "@/lib/db/worlds";
 
-// GET /api/worlds - 세계관 목록 조회
+// GET /api/worlds - 세계관 목록 조회 (각각 사건·인물·공간·기간 수 포함)
 export async function GET() {
-  const worlds = await withDb((db) =>
-    db.select().from(world).where(isNull(world.deletedAt)),
-  );
+  const worlds = await withDb(listWorldsWithCounts);
 
   return NextResponse.json({ worlds });
 }
