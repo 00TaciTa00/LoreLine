@@ -229,7 +229,7 @@ app/
   page.tsx                          세계관 목록/생성 (홈)
   api/worlds/...                    Route Handler
   worlds/[worldId]/
-    layout.tsx                      세계관 헤더 + 탭 네비게이션
+    layout.tsx                      세계관 틀 (사이드바, 좁은 화면은 하단 메뉴)
     page.tsx, WorldTimelineView.tsx 타임라인 시각화
     places/ characters/ eras/       각 엔티티 목록·CRUD 페이지
 lib/
@@ -238,7 +238,10 @@ lib/
   query/    엔티티별 React Query 훅
   timeline/ 격자·레인·배치 계산 (순수 함수)
   colors.ts 색상 팔레트
+  world-nav.ts 세계관 메뉴와 주소 (순수 함수)
 components/
+  world/    사이드바·하단 메뉴·세계관 전환
+  entity-list/ 인물·공간·시간 목록 페이지의 공통 부분
   timeline/ CSS Grid 타임라인, 카드·기간 뷰, 뷰 토글, 레인 필터, 사건 폼
   ui/       Modal, ColorPicker, RichTextEditor 등 공용 UI
 store/      Zustand 스토어 (타임라인 뷰 모드)
