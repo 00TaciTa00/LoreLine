@@ -8,23 +8,17 @@ import {
 } from "@/components/entity-list/EntityFormModal";
 import {
   EntityListPage,
-  type EntityEventsProps,
   type EntityFormProps,
-  type EntityIdPrefix,
   type EntityListLabels,
 } from "@/components/entity-list/EntityListPage";
-import { RelatedEventList } from "@/components/entity-list/RelatedEventList";
 import type { Place } from "@/lib/api/types";
 import {
   useCreatePlace,
   useDeletePlace,
-  usePlace,
   usePlaces,
   useReorderPlace,
   useUpdatePlace,
 } from "@/lib/query/places";
-
-const ID_PREFIX: EntityIdPrefix = "place";
 
 const LIST_LABELS: EntityListLabels = {
   title: "공간",
@@ -32,7 +26,10 @@ const LIST_LABELS: EntityListLabels = {
   itemLabel: "공간",
   empty: "아직 등록된 공간이 없습니다.",
   noMatch: "검색과 일치하는 공간이 없습니다.",
-  eventsButton: "관련 사건",
+  eventsHeading: "관련 사건",
+  eventsEmpty: "이 공간과 연결된 사건이 없습니다.",
+  charactersHeading: "이곳에 온 인물",
+  otherHeading: "기간",
 };
 
 const FORM_LABELS: EntityFormLabels = {
@@ -53,7 +50,7 @@ export default function PlacesPage() {
   return (
     <EntityListPage
       worldId={worldId}
-      idPrefix={ID_PREFIX}
+      kind="place"
       labels={LIST_LABELS}
       items={places}
       isLoading={isLoading}
@@ -63,27 +60,7 @@ export default function PlacesPage() {
         isPending: reorderPlace.isPending,
         isError: reorderPlace.isError,
       }}
-      Events={PlaceEvents}
       FormModal={PlaceFormModal}
-    />
-  );
-}
-
-function PlaceEvents({
-  worldId,
-  entityId,
-  onSelectEvent,
-  allEvents,
-}: EntityEventsProps) {
-  const { data, isLoading } = usePlace(worldId, entityId);
-
-  return (
-    <RelatedEventList
-      events={data?.events}
-      isLoading={isLoading}
-      emptyText="이 공간과 연결된 사건이 없습니다."
-      onSelectEvent={onSelectEvent}
-      allEvents={allEvents}
     />
   );
 }
@@ -100,7 +77,7 @@ function PlaceFormModal({
 
   return (
     <EntityFormModal
-      idPrefix={ID_PREFIX}
+      idPrefix="place"
       labels={FORM_LABELS}
       entity={entity}
       existingCount={existingCount}
