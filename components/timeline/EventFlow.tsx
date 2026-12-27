@@ -111,7 +111,14 @@ export function EventFlow({
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: lane.character.color }}
               />
-              <span className="truncate">{lane.character.name}</span>
+              {/*
+                긴 이름은 두 줄까지 줄바꿈한다. 띄어쓰기와 `/` 뒤에서만 끊긴다.
+                띄어쓰기 없이 칸보다 긴 이름만 예외로 글자 사이에서 끊는다
+                (break-words). 그러지 않으면 한 줄로 남아 "…"도 없이 잘린다.
+              */}
+              <span className="line-clamp-2 min-w-0 leading-tight break-keep break-words">
+                {lane.character.name}
+              </span>
             </li>
           ))}
           {hasLooseEvents && (
