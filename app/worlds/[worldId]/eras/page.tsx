@@ -103,7 +103,9 @@ export default function ErasPage() {
   const shares = eraShares(summary);
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 pt-4 pb-10 md:px-10 md:pt-6">
+    // relative: 카드 안의 sr-only(position:absolute)가 이 스크롤 상자를
+    // 빠져나가 문서를 늘리지 않게 한다.
+    <div className="relative flex-1 overflow-y-auto px-4 pt-4 pb-10 md:px-10 md:pt-6">
       <div className="max-w-[920px]">
         <div className="mb-5 flex flex-wrap items-center gap-3">
           <h1 className="flex-1 text-2xl font-bold text-zinc-900 dark:text-zinc-50">

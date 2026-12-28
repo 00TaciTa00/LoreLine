@@ -33,7 +33,12 @@ export function EraShareBar({ shares }: { shares: EraShare[] }) {
               className="h-3 rounded-md bg-zinc-300 dark:bg-zinc-600"
               style={share.color ? { backgroundColor: share.color } : undefined}
             />
-            <p className="mt-1.5 truncate text-xs font-bold text-zinc-900 dark:text-zinc-50">
+            {/*
+              relative가 없으면 sr-only(position:absolute)가 truncate에 잘리지
+              않고 긴 이름의 끝자리에 남아 문서를 옆으로 넓힌다. 그러면
+              모바일에서 화면에 고정된 모달까지 넓어져 오른쪽이 잘린다.
+            */}
+            <p className="relative mt-1.5 truncate text-xs font-bold text-zinc-900 dark:text-zinc-50">
               {share.name}
               <span className="sr-only"> {share.count}건</span>
             </p>
